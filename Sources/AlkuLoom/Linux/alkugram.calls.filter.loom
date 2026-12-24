@@ -1,0 +1,11 @@
+// The button over the Recent Calls header (calls.recent.loom, the Mac's, has no filter): only missed calls, or all.
+meta background = "clear"
+
+state w = 300
+state on = false
+HStack(spacing: 0) {
+    Spacer()
+    ZStack { Image("icon.menu.menu_call").frame(width: 18, height: 18) }.frame(width: 30, height: 30)
+        .background(on ? "red@0.25" : "#00000000").cornerRadius(15).pressScale(0.95).cursor("pointingHand")
+        .onTap { emit("toggle") }.accessibility(l10n("Call.Recent.Missed"), role: "button").id("calls.missed")
+}.padding(trailing: 10).frame(width: w, height: 50)

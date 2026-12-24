@@ -1,0 +1,20 @@
+--- a/Loom/channel.groupemojipack.loom
++++ b/Loom/channel.groupemojipack.loom
+@@ -23,7 +23,8 @@
+ state results = nil from groupEmojiPack.search(searching ? query : "")
+ state resolution = nil from groupEmojiPack.resolve(shortName)
+ 
+-func thumbnailName(pack) = "groupEmojiPack:\(pack.id):\(pack.thumbnailResource)"
++// AlkuGram for Linux: the host names the sticker itself.
++func thumbnailName(pack) = pack.thumbnailResource
+ func searchingPacks() = searching && query != ""
+ func searchLoading() = results.query != query
+ func linkLoading() = shortName != "" && (resolution.shortName != shortName || resolution.status == "fetching")
+@@ -80,6 +81,7 @@
+ 
+ on removePack() {
+     if shownPack() != nil && shownPack().id == applied.id {
++        groupEmojiPack.preview(applied.id, true)
+         applied = nil
+         published = ["id": ""]
+     }

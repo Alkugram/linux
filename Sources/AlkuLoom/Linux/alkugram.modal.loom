@@ -1,0 +1,39 @@
+// A modal's frame over the window (ModalHost): the dimmed backdrop, the card, its header (title, subtitle, close) and
+// its buttons, as LoomModalController draws them round a `meta presentation = "modal"` document. The document itself is
+// a view of its own that the host lays over the card between the header and the buttons.
+// The host sets `w`, `h` (the window) and `m`; it gets close(), done(), cancel(), extra() and right().
+meta background = "clear"
+
+state w = 800
+state h = 600
+state m = ["x": 0, "y": 0, "width": 340, "height": 300, "fill": "background", "dim": true, "title": "", "subtitle": "", "header": 0, "close": false, "right": "", "footer": 0, "button": "", "cancel": "", "enabled": true, "loading": false, "destructive": false, "hidden": false, "veil": false, "bare": false, "image": "", "inset": 6, "extra": ""]
+
+ZStack(alignment: .topLeading) {
+    Rect().background(m.dim ? "#00000066" : "#00000001").frame(width: w, height: h).onTap { emit("close") }.accessibility(role: "none").id("modal.backdrop")
+    if m.veil {
+        // An editor over the window (`meta backdrop = "blur"`): what is behind is blurred and darker.
+        Rect().background("#000000A6").backdrop(blur: 24, saturation: 1).frame(width: w, height: h).onTap { emit("close") }.accessibility(role: "none").id("modal.veil")
+    }
+    ZStack(alignment: .topLeading) {
+        Rect().frame(width: m.width, height: m.height).onTap {}.accessibility(role: "none")
+        if m.header > 0 {
+            ModalHeader(title: m.title, subtitle: m.subtitle, close: m.close, closeImage: "icon.shareModalClose", rightImage: m.right, rightChrome: true, glass: false, height: m.header)
+        }
+        if m.footer > 0 {
+            HStack(spacing: 10) {
+                if m.cancel != "" { ModalWideButton(title: m.cancel, color: "text", background: "text@0.08", action: "cancel").id("modal.cancel") }
+                if !m.hidden {
+                    ModalWideButton(title: m.button, color: m.destructive ? "#ffffff" : "accentText", background: m.destructive ? "red" : "accent",
+                                    enabled: m.enabled, loading: m.loading, action: "done", image: m.image ?? "", imageInset: m.inset ?? 6).id("modal.done")
+                    // ModalInteractions.extraActionImage: a round button beside the main one.
+                    if (m.extra ?? "") != "" {
+                        Button { Image(m.extra) }.spacing(0).justify(.center).pixelCenter().frame(width: 40, height: 40).background("accent").cornerRadius(20).pressScale(1.03).pressOpacity(1)
+                            .opacity(m.enabled ? 1 : 0.5).disabled(!m.enabled).onTap { emit("extra") }.accessibilityLabel(l10n("VoiceOver.Chat.Send")).id("modal.extra")
+                    }
+                }
+            }.padding(h: pageInset, bottom: 20).frame(width: m.width, height: 60).margin(top: m.height - 60)
+        }
+    }.frame(width: m.width, height: m.height).background(m.fill).cornerRadius(14)
+        .shadow(color: "black", radius: 20, x: 0, y: 6, opacity: m.bare ? 0 : 0.3)
+        .margin(leading: m.x, top: m.y).id("modal.card")
+}.fillWidth().fillHeight()

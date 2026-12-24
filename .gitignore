@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+/build/
+*.png.tmp
+# credentials and local config never go in the repo
+api.json
+.env
+*.secret
+.build-shots/
+
+# finished packages (scripts/linux/package.sh)
+/dist/
+__pycache__/
+.DS_Store

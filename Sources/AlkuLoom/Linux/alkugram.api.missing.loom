@@ -1,0 +1,35 @@
+// AlkuGram for Linux: the window shown instead of the app when there are no API credentials (no api.json, no environment
+// variables). It says what is missing and where it goes; it never shows a value. The host sets `file`, `folder` and
+// `damaged` (the file is there but cannot be read) and gets site(), check() and quit().
+meta background = "background"
+
+state file = ""
+state damaged = false
+state failed = false
+
+on failed() { failed = true }
+
+component Name(text) {
+    Text(text).font(size: 13, design: "monospaced").color(.text).selectable()
+}
+
+VStack(spacing: 0, alignment: .leading) {
+    Text(l10n(damaged ? "AlkuGram.ApiKey.Damaged" : "AlkuGram.ApiKey.Title")).font(size: 18, weight: .medium).color(.text).fillWidth().accessibility(role: "heading").id("title")
+    Text(l10n("AlkuGram.ApiKey.Text")).font(size: 13).color(.secondary).fillWidth().margin(top: 10)
+    VStack(spacing: 8, alignment: .leading) {
+        Text(l10n("AlkuGram.ApiKey.File")).font(size: 13).color(.secondary).fillWidth()
+        Name(text: file).id("file")
+        Text(l10n("AlkuGram.ApiKey.Format")).font(size: 13).color(.secondary).fillWidth()
+        Name(text: "{\"api_id\": …, \"api_hash\": \"…\"}")
+        Text(l10n("AlkuGram.ApiKey.Environment")).font(size: 13).color(.secondary).fillWidth()
+        Name(text: "ALKUGRAM_API_ID, ALKUGRAM_API_HASH")
+    }.padding(h: 14, v: 12).background(.card).cornerRadius(10).fillWidth().margin(top: 16)
+    if failed { Text(l10n("AlkuGram.ApiKey.StillMissing")).font(size: 13).color(.red).fillWidth().margin(top: 12).id("failed") }
+    Spacer()
+    HStack(spacing: 10) {
+        TextButton(title: l10n("AlkuGram.ApiKey.Site"), size: 13, color: "accent", height: 36).id("site").onTap { emit("site") }
+        Spacer()
+        TextButton(title: l10n("AppDelegate.Quit"), size: 13, weight: .medium, color: "text", background: "surface", radius: 18, padH: 18, height: 36).id("quit").onTap { emit("quit") }
+        TextButton(title: l10n("AlkuGram.ApiKey.Check"), size: 13, weight: .medium, color: "accentText", background: "accent", radius: 18, padH: 18, height: 36).id("check").onTap { emit("check") }
+    }.fillWidth()
+}.padding(24).fillWidth().fillHeight()

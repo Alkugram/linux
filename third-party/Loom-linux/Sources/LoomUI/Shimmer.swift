@@ -1,0 +1,281 @@
+import LoomPlatform
+import LoomCore
+
+final class LoomShimmerLayer: LoomCALayer {
+    let band = LoomShimmerBandLayer()
+
+    override init() {
+        super.init()
+        masksToBounds = true
+        addSublayer(band)
+    }
+
+    override init(layer: Any) {
+        super.init(layer: layer)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func action(forKey event: String) -> LoomCAAction? { NSNull() }
+}
+
+final class LoomShimmerBandLayer: LoomCALayer {
+    var sweep: LoomShimmerSweep?
+    var image: LoomShimmerImageKey?
+    var corner: LoomShimmerCornerKey?
+    var outside: LoomShimmerOutsideLayer?
+    var outsideKey: LoomShimmerOutsideKey?
+    var drawnRadius: CGFloat = 0
+
+    override func action(forKey event: String) -> LoomCAAction? { NSNull() }
+}
+
+final class LoomShimmerCornerMask: LoomCALayer {
+    override init() {
+        super.init()
+        magnificationFilter = .nearest
+        minificationFilter = .nearest
+    }
+
+    override init(layer: Any) {
+        super.init(layer: layer)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func action(forKey event: String) -> LoomCAAction? { NSNull() }
+}
+
+final class LoomShimmerOutsideLayer: LoomCALayer {
+    override init() {
+        super.init()
+        magnificationFilter = .nearest
+        minificationFilter = .nearest
+    }
+
+    override init(layer: Any) {
+        super.init(layer: layer)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func action(forKey event: String) -> LoomCAAction? { NSNull() }
+}
+
+struct LoomShimmerSweep: Equatable {
+    var area: CGSize
+    var origin: CGPoint
+    var band: CGFloat
+    var duration: Double
+    var isStatic: Bool
+    var vertical: Bool
+}
+
+struct LoomShimmerMotion: Hashable {
+    var travel: CGFloat
+    var duration: Double
+    var isStatic: Bool
+    var vertical: Bool
+}
+
+struct LoomShimmerCornerKey: Hashable {
+    var radius: CGFloat
+    var scale: CGFloat
+}
+
+struct LoomShimmerOutsideKey: Hashable {
+    var corner: LoomShimmerCornerKey
+    var color: LoomCGColor
+    var space: LoomCGColorSpace
+}
+
+struct LoomShimmerImageKey: Hashable {
+    var fill: LoomCGColor
+    var shine: LoomCGColor
+    var band: CGFloat
+    var vertical: Bool
+    var space: LoomCGColorSpace
+}
+
+enum LoomShimmer {
+    static let animationKey = "shimmer"
+    static let staticPeriod: Double = 2
+    private static let lock = NSLock()
+    private static var bands: [LoomShimmerImageKey: LoomCGImage] = [:]
+    private static var order: [LoomShimmerImageKey] = []
+    private static var corners: [LoomShimmerCornerKey: LoomCGImage] = [:]
+    private static var outsides: [LoomShimmerOutsideKey: LoomCGImage] = [:]
+    private static var motions: [LoomShimmerMotion: LoomCAAnimation] = [:]
+    private static let limit = 16
+
+    static func image(_ key: LoomShimmerImageKey) -> LoomCGImage? {
+        lock.lock()
+        if let hit = bands[key] {
+            lock.unlock()
+            return hit
+        }
+        lock.unlock()
+        guard let made = draw(key) else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        if bands[key] == nil {
+            if order.count >= limit { bands.removeValue(forKey: order.removeFirst()) }
+            order.append(key)
+        }
+        bands[key] = made
+        return made
+    }
+
+    private static func draw(_ key: LoomShimmerImageKey) -> LoomCGImage? {
+        let size = key.vertical ? CGSize(width: 16, height: key.band) : CGSize(width: key.band, height: 16)
+        let w = Int(size.width.rounded(.up)), h = Int(size.height.rounded(.up))
+        guard w > 0, h > 0, let ctx = LoomRasterSpace.context(width: w, height: h, space: key.space) else { return nil }
+        let rect = CGRect(origin: .zero, size: size)
+        ctx.translateBy(x: 0, y: size.height)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.clear(rect)
+        ctx.setFillColor(key.fill)
+        ctx.fill(rect)
+        ctx.clip(to: rect)
+        let clear = key.shine.copy(alpha: 0) ?? key.shine
+        guard let gradient = LoomCGGradientMake(key.space, [clear, key.shine, clear], [0, 0.5, 1]) else { return nil }
+        ctx.drawLinearGradient(gradient, start: .zero, end: key.vertical ? CGPoint(x: 0, y: size.height) : CGPoint(x: size.width, y: 0), options: [])
+        return ctx.makeImage()
+    }
+
+    static func layout(_ band: LoomShimmerBandLayer, _ sweep: LoomShimmerSweep) {
+        let size = sweep.band
+        let frame = sweep.vertical
+            ? CGRect(x: -sweep.origin.x, y: -sweep.origin.y - size, width: sweep.area.width, height: size)
+            : CGRect(x: -sweep.origin.x - size, y: -sweep.origin.y, width: size, height: sweep.area.height)
+        if band.frame != frame { band.frame = frame }
+        guard band.sweep != sweep || band.animation(forKey: animationKey) == nil else { return }
+        band.sweep = sweep
+        band.removeAnimation(forKey: animationKey)
+        let travel = (sweep.vertical ? sweep.area.height : sweep.area.width) + size
+        band.add(animation(LoomShimmerMotion(travel: travel, duration: sweep.duration, isStatic: sweep.isStatic, vertical: sweep.vertical)), forKey: animationKey)
+    }
+
+    static func animation(_ m: LoomShimmerMotion) -> LoomCAAnimation {
+        if let hit = motions[m] { return hit }
+        let a = LoomCABasicAnimation(keyPath: m.vertical ? "position.y" : "position.x")
+        a.fromValue = 0
+        a.toValue = m.travel
+        a.duration = m.duration
+        a.timingFunction = LoomCAMediaTimingFunction(name: .easeOut)
+        a.isAdditive = true
+        let made: LoomCAAnimation
+        if m.isStatic {
+            let g = LoomCAAnimationGroup()
+            g.animations = [a]
+            g.duration = max(staticPeriod, m.duration)
+            g.repeatCount = .infinity
+            made = g
+        } else {
+            a.fillMode = .forwards
+            a.repeatCount = .infinity
+            a.beginTime = 1
+            made = a
+        }
+        if motions.count >= 64 { motions.removeAll() }
+        motions[m] = made
+        return made
+    }
+
+    private static func nineSlice(radius: CGFloat, scale: CGFloat, space: LoomCGColorSpace, draw: (LoomCGContext, CGRect, CGFloat) -> Void) -> LoomCGImage? {
+        let r = radius * scale
+        let c = Int(r.rounded(.up))
+        let n = 2 * c + 1
+        guard c > 0, c <= 512, let ctx = LoomRasterSpace.context(width: n, height: n, space: space) else { return nil }
+        draw(ctx, CGRect(x: 0, y: 0, width: n, height: n), r)
+        return ctx.makeImage()
+    }
+
+    static func cornerImage(_ key: LoomShimmerCornerKey) -> LoomCGImage? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let hit = corners[key] { return hit }
+        let image = nineSlice(radius: key.radius, scale: key.scale, space: LoomRasterSpace.sRGB) { ctx, rect, r in
+            ctx.clear(rect)
+            ctx.setFillColor(LoomTheme.rgb(0))
+            ctx.addPath(LoomCGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil))
+            ctx.fillPath()
+        }
+        guard let image else { return nil }
+        if corners.count >= limit { corners.removeAll() }
+        corners[key] = image
+        return image
+    }
+
+    static func outsideImage(_ key: LoomShimmerOutsideKey) -> LoomCGImage? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let hit = outsides[key] { return hit }
+        let image = nineSlice(radius: key.corner.radius, scale: key.corner.scale, space: key.space) { ctx, rect, r in
+            ctx.setBlendMode(.copy)
+            ctx.setFillColor(key.color)
+            ctx.fill(rect)
+            ctx.setFillColor(LoomTheme.rgb(0, 0))
+            ctx.addPath(LoomCGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil))
+            ctx.fillPath()
+        }
+        guard let image else { return nil }
+        if outsides.count >= limit { outsides.removeAll() }
+        outsides[key] = image
+        return image
+    }
+
+    private static func stretch(_ layer: LoomCALayer, _ image: LoomCGImage, scale: CGFloat) {
+        let n = CGFloat(image.width)
+        let c = (n - 1) / 2
+        layer.contents = image
+        layer.contentsScale = scale
+        layer.contentsCenter = CGRect(x: c / n, y: c / n, width: 1 / n, height: 1 / n)
+    }
+
+    static func applyCorner(_ host: LoomCALayer, _ band: LoomShimmerBandLayer, radius: CGFloat, scale: CGFloat) {
+        let key = LoomShimmerCornerKey(radius: radius, scale: max(1, scale))
+        guard radius > 0, let image = cornerImage(key) else {
+            if host.mask is LoomShimmerCornerMask { host.mask = nil }
+            band.corner = nil
+            return
+        }
+        let mask = (host.mask as? LoomShimmerCornerMask) ?? LoomShimmerCornerMask()
+        if band.corner != key || mask.contents == nil {
+            band.corner = key
+            stretch(mask, image, scale: key.scale)
+        }
+        if mask.frame != host.bounds { mask.frame = host.bounds }
+        if host.mask !== mask { host.mask = mask }
+    }
+
+    static func applyOutside(_ host: LoomCALayer, _ band: LoomShimmerBandLayer, color: LoomCGColor?, radius: CGFloat, scale: CGFloat, space: LoomCGColorSpace) {
+        let key = color.map { LoomShimmerOutsideKey(corner: LoomShimmerCornerKey(radius: radius, scale: max(1, scale)), color: $0, space: space) }
+        guard radius > 0, let key, let image = outsideImage(key) else {
+            band.outside?.removeFromSuperlayer()
+            band.outside = nil
+            band.outsideKey = nil
+            return
+        }
+        let outside: LoomShimmerOutsideLayer
+        if let current = band.outside {
+            outside = current
+        } else {
+            outside = LoomShimmerOutsideLayer()
+            host.insertSublayer(outside, above: band)
+            band.outside = outside
+        }
+        if band.outsideKey != key {
+            band.outsideKey = key
+            stretch(outside, image, scale: key.corner.scale)
+        }
+        if outside.frame != host.bounds { outside.frame = host.bounds }
+    }
+
+    static func remove(_ band: LoomShimmerBandLayer, from host: LoomCALayer) {
+        band.outside?.removeFromSuperlayer()
+        band.outside = nil
+        band.removeFromSuperlayer()
+        if host.mask is LoomShimmerCornerMask { host.mask = nil }
+    }
+}

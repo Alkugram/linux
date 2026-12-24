@@ -1,0 +1,116 @@
+--- a/Loom/location.picker.loom	2026-12-22 18:14:40
++++ b/Loom/location.picker.loom	2026-12-22 18:14:40
+@@ -36,15 +36,18 @@
+ func raised() = pinRaised ?? (initialFocus != nil)
+ func expanded() = mode == "expanded"
+ func selectedLocation() = expanded() ? expandedLocation : pickedLocation()
+-func venueLocation() = isStory() ? selectedLocation() : searchLocation
++// Linux: nothing tells where the user is, so the place under the pin stands for it: places near it are searched and
++// it stays chosen when they are put away.
++func pinned() = userLocation == nil && !isStory()
++func venueLocation() = isStory() ? selectedLocation() : (pinned() ? pickedLocation() : searchLocation)
+ func venueReady() = isStory() || searchReady
+-func addressLocation() = !isStory() && !expanded() && pickKind() == "custom" ? pickedLocation() : nil
++func addressLocation() = !isStory() && (pinned() || !expanded()) && pickKind() == "custom" ? pickedLocation() : nil
+ func sameSpot(a, b) = a != nil && b != nil && a.latitude == b.latitude && a.longitude == b.longitude
+ func storyRows() = !expanded() && choices.exact != nil && sameSpot(pickedLocation(), choices.exact)
+ func storyList() = choices.city != nil ? [choices.city, choices.exact] : [choices.exact]
+ 
+ func hasVenues() = count(venueRows) > 0 || venues.query != ""
+-func hasExpand() = isStory() || (destination == "chat" && (venues.loading || hasVenues()) && !(!expanded() && pickKind() == "custom"))
++func hasExpand() = isStory() || (destination == "chat" && (venues.loading || hasVenues() || expanded()) && (pinned() || !(!expanded() && pickKind() == "custom")))
+ func barHeight() = hasExpand() ? 50 : 0
+ func expandedRowsHeight() = 110 + (count(venueRows) > 0 ? count(venueRows) * 60 : height)
+ func normalRowsHeight() = storyRows() ? count(storyList()) * 60 : 60
+@@ -70,8 +73,8 @@
+     return choice.id == "city" ? joinAddress([place.city, place.country]) : (exact == "" ? (place.country ?? l10n("Story.LocationChoices.Location")) : exact)
+ }
+ func choiceSubtitle(choice) = choice.id == "city" ? l10n("Story.LocationChoices.City") : (choice.placemark.street == nil ? l10n("Story.LocationChoices.Location") : l10n("Story.LocationChoices.Street"))
+-func currentTitle() = expanded() || pickKind() == "user" ? myTitle() : thisTitle()
+-func currentStatus() = expanded() || pickKind() == "user" ? accuracyText() : addressText()
++func currentTitle() = (expanded() && !pinned()) || pickKind() == "user" ? myTitle() : thisTitle()
++func currentStatus() = (expanded() && !pinned()) || pickKind() == "user" ? accuracyText() : addressText()
+ func barTitle() = expanded() ? l10n("Location.Send.HideNearby") : (isStory() ? l10n("Location.ModalController.SearchPlaces") : l10n("Location.Send.ShowNearby"))
+ 
+ on change(name) {
+@@ -114,7 +117,8 @@
+ on mapEvent(event) {
+     if event.event == "user" {
+         userLocation = ["latitude": event.latitude, "longitude": event.longitude, "accuracy": event.accuracy]
+-        if !searchReady {
++        // Linux: the place comes only after the button was pressed, when the search has begun without it.
++        if !searchReady || searchLocation == nil {
+             searchLocation = userLocation
+             searchReady = true
+         }
+@@ -145,6 +149,8 @@
+             searchLocation = nil
+             searchReady = true
+         }
++        // Linux: the button is how the user says that the place may be asked for.
++        locateHidden = isStory()
+         pinRaised = true
+         if !expanded() {
+             emit("setPick", "custom", spot)
+@@ -158,7 +164,9 @@
+         pinRaised = false
+     } else if event.event == "collapse" {
+         if expanded() {
+-            if isStory() && raised() {
++            if pinned() {
++                emit("collapse", pickKind(), pickedLocation())
++            } else if isStory() && raised() {
+                 emit("collapse", "custom", ["latitude": event.latitude, "longitude": event.longitude, "accuracy": 0])
+             } else {
+                 emit("collapse", "user", userLocation)
+@@ -170,9 +178,11 @@
+ }
+ 
+ on toggleNearby() {
+-    if isStory() || !venues.loading {
++    if isStory() || pinned() || !venues.loading {
+         if !expanded() {
+-            emit("setMode", "expanded", isStory() ? pickedLocation() : userLocation)
++            emit("setMode", "expanded", isStory() || pinned() ? pickedLocation() : userLocation)
++        } else if pinned() {
++            emit("collapse", pickKind(), pickedLocation())
+         } else if isStory() && expandedLocation != nil && expandedLocation != userLocation {
+             emit("collapse", "custom", expandedLocation)
+         } else {
+@@ -289,6 +299,13 @@
+     }.padding(h: 10).frame(height: 60).fillWidth().accessibility(v.title, role: "button", value: v.address ?? "")
+ }
+ 
++// The Mac's MKZoomControl.
++component ZoomButton(sign, label) {
++    ZStack { Text(sign).font(size: 18, weight: .medium).color("text") }
++        .frame(width: 28, height: 28).background("card").cornerRadius(14).pressScale(1.03)
++        .accessibility(label, role: "button").onTap { locationPicker.focus(sign) }.id("zoom." + sign)
++}
++
+ VStack(spacing: 0) {
+     ZStack(alignment: .topLeading) {
+         MapOverlay(locate: locateState())
+@@ -299,6 +316,13 @@
+             .accessibility(l10n("VoiceOver.Location.Map"))
+             .onChange { emit("mapEvent", newValue) }
+         MapPin(base: pinBase(), shift: pinShift(), lift: pinLift(), hidden: expanded())
++        if !expanded() {
++            HStack(spacing: 6) {
++                Spacer()
++                ZoomButton(sign: "−", label: "Zoom out")
++                ZoomButton(sign: "+", label: "Zoom in")
++            }.padding(h: 10).frame(height: 28).fillWidth().margin(top: mapHeight() - 38).aboveNatives()
++        }
+     }.frame(height: mapHeight()).fillWidth()
+ 
+     if expanded() {
+@@ -339,7 +363,7 @@
+ 
+     if hasExpand() {
+         ZStack {
+-            if !isStory() && (venues.loading || !hasVenues()) {
++            if !isStory() && !expanded() && (venues.loading || !hasVenues()) {
+                 Spinner().color(.accent).frame(width: 20, height: 20)
+             } else {
+                 Text(barTitle()).font(size: 14, weight: .medium).color(.accent).offset(y: 1)

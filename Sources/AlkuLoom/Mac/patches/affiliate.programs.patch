@@ -1,0 +1,17 @@
+--- a/Loom/affiliate.programs.loom
++++ b/Loom/affiliate.programs.loom
+@@ -132,12 +132,11 @@
+             if !onlyDemo && programs.suggested {
+                 HStack(spacing: 0, alignment: .bottom) {
+                     Text(l10n("AffiliateSetup.SuggestedSectionTitle")).font(.caption).color(.listGray).offsetY(-2)
+-                    Spacer()
+                     HStack(spacing: 2, alignment: .top) {
+-                        Text { Span(l10n("AffiliateSetup.SortSectionHeader") + " ").color(.listGray); Span(upper(sortTitle(sort))).color(.accent) }.font(size: 13)
++                        Text { Span(l10n("AffiliateSetup.SortSectionHeader") + " ").color(.listGray); Span(upper(sortTitle(sort))).color(.accent) }.font(size: 11).lineLimit(1)
+                             .pressOpacity(1).id("sort").onTap { emit("sortMenu") }
+                         Image("icon.affiliateExpand").accessibility(role: "none")
+-                    }
++                    }.justify(.end).grow(1)
+                 }.padding(leading: headerInset, trailing: 30, top: 4, bottom: 5)
+             } else {
+                 Header(text: l10n("AffiliateSetup.SuggestedSectionTitle"))

@@ -1,0 +1,34 @@
+--- a/Loom/auth.phone.loom
++++ b/Loom/auth.phone.loom
+@@ -4,10 +4,13 @@
+ meta analytics = "auth.phone"
+ 
+ import authPhone
++import alkuAuth
+ import ui
+ 
+ state data = ["ready": false, "locked": false, "error": "", "qrEnabled": false, "passkeyAvailable": false, "appName": "", "separatorHeight": 0.5, "country": nil, "countryResolved": false, "countries": [], "codeWidth": 16, "typed": false] from authPhone.state()
+ state lastError = ""
++state phoneCode = ""
++state phoneNumber = ""
+ 
+ func errorKind(error) = error == "invalidPhoneNumber" ? "invalid" : error == "limitExceeded" ? "flood" : error == "phoneBanned" ? "banned" : error == "phoneLimitExceeded" ? "generic" : error
+ func errorText(kind) = kind == "invalid" ? l10n("PHONE_NUMBER_INVALID") : kind == "flood" ? l10n("Login.FloodWait") : kind == "banned" ? l10n("Login.New.PhoneBannedError") : kind == "timeout" ? l10n("Login.Error.Timeout") : kind == "appOutdated" ? l10n("Login.Error.AppOutdated") : kind == "generic" ? l10n("Login.Error.Undefined") : ""
+@@ -65,11 +68,13 @@
+                         .onMenu { emit("showCountries") }
+                         .onLongPress { emit("showCountries") }
+                     ZStack(alignment: .topLeading) {
+-                        TextField(l10n("Login.codePlaceholder")).font(size: 14).background(.clear).frame(width: data.codeWidth, height: 18)
+-                            .margin(leading: 10, top: 9).disabled(data.locked).id("phoneCode")
++                        TextField(l10n("Login.codePlaceholder"), text: $phoneCode).font(size: 14).background(.clear).frame(width: data.codeWidth + 16, height: 18)
++                            .margin(leading: 2, top: 9).disabled(data.locked).id("phoneCode")
++                            .onChange { alkuAuth.edited("code", phoneCode) }.onTap { alkuAuth.submit() }
+                             .accessibility(l10n("VoiceOver.Login.PhoneCountryCode"))
+-                        TextField(l10n("Login.phoneFieldPlaceholder")).font(size: 14).background(.clear).frame(width: 250 - data.codeWidth, height: 18)
+-                            .margin(leading: 20 + data.codeWidth, top: 9).disabled(data.locked).id("phoneNumber")
++                        TextField(l10n("Login.phoneFieldPlaceholder"), text: $phoneNumber).font(size: 14).background(.clear).frame(width: 266 - data.codeWidth, height: 18)
++                            .margin(leading: 12 + data.codeWidth, top: 9).disabled(data.locked).id("phoneNumber")
++                            .onChange { alkuAuth.edited("number", phoneNumber) }.onTap { alkuAuth.submit() }
+                             .accessibility(l10n("VoiceOver.Login.PhoneNumber"))
+                     }.frame(width: 280, height: 40)
+                 }

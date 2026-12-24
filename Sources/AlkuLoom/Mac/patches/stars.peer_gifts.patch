@@ -1,0 +1,24 @@
+--- a/Loom/stars.peer_gifts.loom
++++ b/Loom/stars.peer_gifts.loom
+@@ -88,7 +88,7 @@
+     ]
+ ) : []) + [
+     ["title": gift.invisible ? l10n("Gift.Context.Show") : l10n("Gift.Context.Hide"), "id": "visibility", "icon": gift.invisible ? "menu_hide" : "menu_show"]
+-] + (gift.isUnique ? [
++] + (gift.isUnique && data.ownProfile ? [ // AlkuGram for Linux: a channel's gifts stay with it.
+     ["title": l10n("Gift.Context.Transfer"), "id": "transfer", "icon": "menu_transfer"]
+ ] : [])
+ 
+@@ -128,11 +128,7 @@
+             let col = first(data.collections, c => "c:\(c.id)" == action)
+             if col != nil {
+                 peerMediaGifts.toggleGiftInCollection(col.id, gift.key)
+-                if contains(gift.collectionIds, col.id) {
+-                    ui.toast(l10n("PeerMedia.Gifts.Collection.Alert.Removed", col.title))
+-                } else {
+-                    ui.toast(l10n("PeerMedia.Gifts.Collection.Alert.Added", col.title))
+-                }
++                // AlkuGram for Linux: the host says so once it is done.
+             }
+         }
+     }

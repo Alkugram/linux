@@ -1,0 +1,26 @@
+__id__ = "loud"
+__name__ = "Loud"
+__description__ = "Writes in capitals"
+__author__ = "AlkuGram"
+__version__ = "0.3"
+
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from ui.settings import Header, Switch, Selector
+from ui.bulletin import BulletinHelper
+
+
+class Loud(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
+        self.add_menu_item(MenuItemData(menu_type=MenuItemType.MESSAGE_CONTEXT_MENU, text="Shout", on_click=self.shout))
+
+    def create_settings(self):
+        return [Header(text="Loud"), Switch(key="on", text="Capitals", default=True), Selector(key="end", text="Ending", default=1, items=["None", "!", "!!!"])]
+
+    def shout(self, context):
+        BulletinHelper.show_info("Done")
+
+    def on_send_message_hook(self, account, params):
+        if self.get_setting("on", True):
+            params.message = params.message.upper() + ["", "!", "!!!"][self.get_setting("end", 1)]
+        return HookResult(strategy=HookStrategy.MODIFY, params=params)

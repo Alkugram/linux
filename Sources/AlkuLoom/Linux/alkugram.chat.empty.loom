@@ -1,0 +1,45 @@
+import chatPane
+import emptyTips
+
+// The chat pane with no chat open: Telegram for macOS's EmptyChatViewController pill, "Select a chat to start
+// messaging" in a translucent capsule centred over the chat background, and the round glass button at the top right
+// (widget.emptychat.loom's "toggleTips", 40 points, 12 in) that puts the Mac's Chats widget in the capsule's place. The
+// Mac's other widgets (appearance, stickers, app icon) and the buttons between them are not here.
+
+meta background = "clear"
+
+// The caption's colours over the wallpaper (chatServiceItemColor and its text), set by the host.
+state fill = "#00000033"
+state ink = "#ffffffff"
+state tint = [1, 1, 1, 0.4]
+state tips = false from emptyTips.shown()
+state info = ["open": false] from chatPane.header()
+
+ZStack {
+    if !info.open && tips {
+        Media("emptyTips:chats").frame(width: 320, height: 320).id("tipsCard")
+    }
+    if !info.open {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Image(tips ? "icon.glassClose" : "icon.emptyChatShowTips")
+            }.frame(width: 40, height: 40).glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                .pressScale(1.03).cursor("pointingHand").accessibility(l10n(tips ? "VoiceOver.Common.Close" : "VoiceOver.Common.ShowTips"), role: "button")
+                .onTap { emptyTips.toggle() }.margin(top: 12, trailing: 12).id("toggleTips")
+        }.fillWidth().fillHeight()
+    }
+    if info.open && info.facts == true {
+        // ChatEmptyPeerItem's lines for a secret chat without messages.
+        VStack(spacing: 4, alignment: .leading) {
+            Text(l10n("Chat.SecretChat.EmptyHeader")).font(size: 13, weight: .medium).color(ink)
+            for key in ["1", "2", "3", "4"] key key {
+                Text(trim(l10n("Chat.SecretChat." + key + "Feature"))).font(size: 13, weight: .medium).color(ink)
+            }
+            Text(l10n("AlkuGram.Secret.OnlyHere")).font(size: 13).color(ink).frame(maxWidth: 260)
+        }.padding(h: 14, v: 10).background(fill).cornerRadius(16).id("secretFacts")
+    }
+    if !info.open && !tips {
+        Text(l10n("EmptyPeer.Description")).font(size: 13, weight: .medium).color(ink).lineLimit(1)
+            .padding(h: 8, v: 3).background(fill).cornerRadius(999).id("emptyPill")
+    }
+}.fillWidth().fillHeight()

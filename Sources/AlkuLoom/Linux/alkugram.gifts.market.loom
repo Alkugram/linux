@@ -1,0 +1,47 @@
+// Collectibles on sale (searchGiftsForResale), after the Mac's stars.marketplace.loom: the same cards, with the order and
+// the currency in a menu. A click opens the gift's own window, whose button buys it.
+meta presentation = "modal"
+meta width = 400
+meta height = 600
+meta closeButton = true
+meta background = "background"
+
+import alkuMarket
+import ui
+
+state data = ["ready": false, "gifts": [], "order": "price", "currency": "", "more": false, "total": ""] from alkuMarket.state()
+let tile = 116
+
+component MarketChip(id, title, on) {
+    HStack {
+        Text(title).font(size: 12, weight: .medium).color(on ? .accentText : .text).lineLimit(1)
+    }.pixelCenter("round").padding(h: 12).frame(height: 26).background(on ? "accent" : "card").cornerRadius(13, curve: "continuous")
+        .pressScale(1.03).accessibility(title, role: "button", value: on).id("market." + id).onTap { alkuMarket.choose(id) }
+}
+
+on gift(key) { alkuMarket.open(key) }
+
+FillScreen(bottom: 20) {
+    VStack(spacing: 8, alignment: .leading) {
+        HStack(spacing: 6) {
+            MarketChip(id: "price", title: l10n("Gift.Marketplace.Attr.Price"), on: data.order == "price")
+            MarketChip(id: "date", title: l10n("Gift.Marketplace.Attr.Date"), on: data.order == "date")
+            MarketChip(id: "number", title: l10n("Gift.Marketplace.Attr.Number"), on: data.order == "number")
+            Spacer()
+            MarketChip(id: "stars", title: l10n("StarGift.MarketplaceController.ForStars"), on: data.currency == "stars")
+            MarketChip(id: "grams", title: l10n("StarGift.MarketplaceController.ForGrams"), on: data.currency == "grams")
+        }.fillWidth()
+        if data.total != "" { Text(data.total).font(.body).color(.secondary).id("market.total") }
+    }.padding(h: 16, top: 10, bottom: 10).fillWidth()
+    if data.ready && count(data.gifts) == 0 {
+        Text(l10n("Gift.Marketplace.EmptyFilters")).font(.body).color(.secondary).textAlign(.center).padding(v: 60).fillWidth().id("market.empty")
+    }
+    LazyGrid(columns: 3, spacing: 10, rowSpacing: 10) {
+        for g in data.gifts key g.id {
+            GiftCard(g: g, width: tile, height: 154, catalog: true)
+        }
+    }.frame(width: tile * 3 + 20).margin(leading: 16)
+    if data.more {
+        TextButton(title: l10n("AlkuGram.Pay.Market.More"), height: 40).margin(top: 10).id("market.more").onTap { alkuMarket.more() }
+    }
+}

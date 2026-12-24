@@ -1,0 +1,17 @@
+--- a/Loom/settings.data_storage.loom
++++ b/Loom/settings.data_storage.loom
+@@ -127,6 +127,14 @@
+                 RowValue(text: data.folder).lineLimit(1).padding(leading: 16)
+                 RowNext()
+             }.onTap { dataStorage.selectFolder() }
++            // AlkuGram for Linux: new photos and videos into a folder of the user's.
++            RowSeparator()
++            Row(id: "autosave") {
++                RowTitle(text: l10n("AlkuGram.Autosave.Title"))
++                Spacer()
++                RowValue(text: data.autosave).lineLimit(1).padding(leading: 16)
++                RowNext()
++            }.onTap { dataStorage.open("autosave") }
+         }
+         SectionGap().frame(height: 16)
+         TableHeader(text: l10n("DataAndStorage.Autoplay.Header"))

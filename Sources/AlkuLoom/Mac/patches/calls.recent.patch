@@ -1,0 +1,20 @@
+--- a/Loom/calls.recent.loom	2026-12-22 18:53:03
++++ b/Loom/calls.recent.loom	2026-12-22 18:53:03
+@@ -27,11 +27,15 @@
+ on menu(c) {
+     if count(c.messageIds) > 0 {
+         let group = ["messageIds": c.messageIds, "peerName": c.peerName]
+-        ui.menu("deleteGroup", [["title": l10n("RecentCalls.Delete"), "id": group, "destructive": true, "icon": "menu_delete"]])
++        // Linux: and every call at once, which the phones have.
++        ui.menu("deleteGroup", [["title": l10n("RecentCalls.Delete"), "id": group, "destructive": true, "icon": "menu_delete"],
++                                ["title": l10n("AlkuGram.Calls.DeleteAll"), "id": ["all": true], "destructive": true, "icon": "menu_clear_history"]])
+     }
+ }
+ on deleteGroup(group) {
+-    if count(group.messageIds) > 0 {
++    if group.all {
++        recentCalls.confirmDelete([], l10n("CallHistoryActions.ClearCallHistory"), l10n("AlkuGram.Calls.DeleteAll.Info"), l10n("RecentCalls.Delete"), l10n("Modal.Cancel"), l10n("AlkuGram.Calls.DeleteAll.Everyone"))
++    } else if count(group.messageIds) > 0 {
+         recentCalls.confirmDelete(group.messageIds, l10n("RecentCalls.DeleteHeader"), l10n("RecentCalls.DeleteCalls"), l10n("RecentCalls.Delete"), l10n("Modal.Cancel"), l10n("RecentCalls.DeleteForMeAnd", group.peerName))
+     }
+ }

@@ -1,0 +1,65 @@
+--- a/Loom/stars.transaction.loom
++++ b/Loom/stars.transaction.loom
+@@ -69,17 +69,11 @@
+         starTransaction.transferUnique("closedAfterAction")
+     } else if choice == "deleteGift" {
+         if tx.hasReference {
+-            ui.confirm("deleteConfirmed", l10n("Gift.Delete.Title"), l10n("Gift.Delete.Text"), l10n("Modal.Delete"))
++            starTransaction.deleteGift()
+         }
+     }
+ }
+ 
+-on deleteConfirmed() {
+-    starTransaction.deleteGift()
+-    ui.done()
+-    ui.toast(l10n("Gift.Delete.Success"))
+-}
+-
+ on authorPeerPicked(peerId) {
+     if peerId != "" {
+         navigate.chat(peerId)
+@@ -93,7 +87,6 @@
+     } else if url == "stars" {
+         starTransaction.openStars()
+     } else if url == "changeFee" {
+-        ui.closeModals()
+         starTransaction.changeFee()
+     }
+ }
+@@ -106,7 +99,6 @@
+         starTransaction.copy(substring(url, 5))
+         ui.toast(l10n("Star.Transaction.Copied"))
+     } else if url == "affiliate" {
+-        ui.done()
+         starTransaction.openAffiliate()
+     } else if url != "" {
+         starTransaction.openLink(url)
+@@ -123,7 +115,6 @@
+     } else if action == "sendGift" {
+         if payload != "" {
+             starTransaction.sendGift(payload)
+-            ui.done()
+         }
+     } else if action == "convertStars" {
+         emit("convertStars")
+@@ -134,7 +125,9 @@
+ 
+ on convertStars() {
+     let q = starTransaction.convertQuote()
+-    if q != nil {
++    if q == nil {
++        starTransaction.convertToStars("convertResult")
++    } else {
+         if q.deadline > q.now {
+             ui.confirm(
+                 "convertConfirmed",
+@@ -164,8 +157,6 @@
+ on toggleProfile() {
+     if tx.hasReference {
+         starTransaction.toggleProfileVisibility()
+-        ui.toast(l10n(tx.savedToProfile ? "Star.Transaction.StarGift.HideFromMyPage.Alert" : "Star.Transaction.StarGift.DisplayOnPage.Alert"))
+-        ui.done()
+     }
+ }
+ 

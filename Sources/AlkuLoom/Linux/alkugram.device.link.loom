@@ -1,0 +1,37 @@
+title "AlkuGram.Link.Row"
+meta presentation = "modal"
+meta headerContentInset = 56
+meta button = "AlkuGram.Link.Confirm.OK"
+meta closeButton = true
+meta returnKey = "primary"
+
+// Settings ▸ Devices ▸ Link Another Device: a picture with the other device's sign-in QR code, or the code's link. Done
+// with the link; the host asks before anything is sent.
+//
+// State: link, error (the picked picture has no code). camera (it can be scanned). Emits: picture(), camera().
+
+import ui
+
+state link = ""
+state error = false
+state camera = false
+
+on primary() { if trim(link) == "" { ui.shake("link") } else { ui.done(link) } }
+on submit(id) { emit("primary") }
+on input(id, value) { error = false }
+
+Screen {
+    SectionGap().frame(height: 10)
+    Footer(text: l10n("AlkuGram.Link.Text"))
+    SectionGap().frame(height: 10)
+    Card {
+        if camera {
+            ActionRow(title: l10n("AlkuGram.Link.Camera"), id: "camera").onTap { emit("camera") }
+            RowSeparator()
+        }
+        ActionRow(title: l10n("AlkuGram.Link.Picture"), id: "picture").onTap { emit("picture") }
+        RowSeparator()
+        InputRow(text: $link, id: "link", placeholder: l10n("AlkuGram.Link.Placeholder"), limit: 400)
+    }
+    if error { InputError(text: l10n("AlkuGram.Link.NoCode")).padding(leading: headerInset, top: 4, trailing: 6) }
+}

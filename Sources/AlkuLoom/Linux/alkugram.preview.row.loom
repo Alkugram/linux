@@ -1,0 +1,85 @@
+// One row of the preview before sending (MediaPreviewRowItem and the album row of the Mac's PreviewSenderUI, drawn
+// with AppKit there): pictures and videos at (10, 6), an album's tiles 4 apart, each with the remove button (a 30-high
+// glass of radius 8, 8 from the tile's bottom right corner) under the pointer; or a file: its picture or extension
+// in 40 points, the name (13 medium) over its size, the remove icon at the right.
+// The host sets `kind` ("media", "file") and `tiles`; the row emits tool("remove", "edit" or "draw", id) and drop(id, x, y) for a dragged tile.
+
+meta background = "clear"
+
+state kind = "file"
+state tiles = []
+state over = ""
+// Paid media: "Unlock for ★ 100" over the hidden pictures.
+state price = ""
+state drag = ["id": "", "dx": 0, "dy": 0]
+
+component RowTool(image, label, action, id) {
+    ZStack { Image(image).frame(width: 24, height: 24) }.frame(width: 30, height: 30)
+        .cursor("pointingHand").onTap { emit("tool", action, id) }.accessibilityLabel(l10n(label)).id(action + "." + id)
+}
+
+ZStack(alignment: .topLeading) {
+    for t in tiles key t.id {
+        if kind == "media" {
+            ZStack(alignment: .topLeading) {
+                Rect().fill("grayForeground").frame(width: t.w, height: t.h).cornerRadius(6)
+                if t.image != "" {
+                    Image(t.spoiler ? t.blur : t.image).contentMode("fill").frame(width: t.w, height: t.h).cornerRadius(6).accessibilityLabel(t.title)
+                }
+                if t.video && !t.spoiler {
+                    ZStack { Svg("""<svg width="16" height="18" viewBox="0 0 16 18"><path d="M2 1.5 L15 9 L2 16.5 Z" fill="#ffffff"/></svg>""").rasterize(false).frame(width: 16, height: 18).offset(x: 2, y: 0) }
+                        .frame(width: 40, height: 40).background("#00000080").cornerRadius(20).margin(leading: floor((t.w - 40) / 2), top: floor((t.h - 40) / 2))
+                }
+                if t.badge != "" {
+                    Text(t.badge).font(size: 11).color("#ffffff").padding(h: 6, v: 2).background("#00000080").cornerRadius(9).margin(leading: 6, top: 6)
+                }
+                if over == t.id && drag.id == "" {
+                    // One glass: edit, draw, remove (MediaPreviewEditControl).
+                    let buttons = t.drawable ? 3 : (t.editable ? 2 : 1)
+                    HStack(spacing: 0) {
+                        if t.editable { RowTool(image: "icon.editorCrop", label: "VoiceOver.Common.Edit", action: "edit", id: t.id) }
+                        if t.drawable { RowTool(image: "icon.editorDraw", label: "VoiceOver.Common.Draw", action: "draw", id: t.id) }
+                        RowTool(image: "icon.editorDelete", label: "PreviewSender.RemoveMedia", action: "remove", id: t.id)
+                    }.frame(width: 30 * buttons, height: 30).glass(radius: 8).margin(leading: t.w - 8 - 30 * buttons, top: t.h - 38)
+                }
+            }.frame(width: t.w, height: t.h)
+                .margin(leading: 10 + t.x + (drag.id == t.id ? drag.dx : 0), top: 6 + t.y + (drag.id == t.id ? drag.dy : 0))
+                .opacity(drag.id == t.id ? 0.8 : 1).zIndex(drag.id == t.id ? 1 : 0)
+                .onHover { over = hovering ? t.id : (over == t.id ? "" : over) }
+                .onDrag {
+                    if count(tiles) > 1 {
+                        if ended {
+                            emit("drop", t.id, 10 + t.x + x + dx, 6 + t.y + y + dy)
+                            drag = ["id": "", "dx": 0, "dy": 0]
+                        } else {
+                            drag = ["id": t.id, "dx": dx, "dy": dy]
+                        }
+                    }
+                }.id("tile." + t.id)
+        } else {
+            ZStack(alignment: .topLeading) {
+                if t.image != "" {
+                    Image(t.image).contentMode("fill").frame(width: 40, height: 40).cornerRadius(6).accessibility(role: "none")
+                } else {
+                    ZStack { Text(substring(t.ext, 0, 4)).font(size: t.ext == "♪" ? 18 : 11, weight: .medium).color("accentText").lineLimit(1) }
+                        .frame(width: 40, height: 40).background("accent").cornerRadius(6)
+                }
+                Text(t.title).font(size: 13, weight: .medium).color("text").lineLimit(1).frame(maxWidth: t.w - 50 - 34).margin(leading: 50, top: 3)
+                Text(t.detail).font(size: 13).color("grayText").lineLimit(1).frame(maxWidth: t.w - 50 - 34).margin(leading: 50, top: 21)
+                if t.removable {
+                    Image("icon.previewDeleteFile").frame(width: 24, height: 24).margin(leading: t.w - 24, top: 8)
+                        .cursor("pointingHand").pressScale(0.9).onTap { emit("remove", t.id) }.accessibilityLabel(l10n("PreviewSender.RemoveMedia")).id("remove." + t.id)
+                }
+            }.frame(width: t.w, height: 40).margin(leading: 10, top: 6).id("tile." + t.id)
+        }
+    }
+    if price != "" && kind == "media" && count(tiles) > 0 {
+        let right = reduce(tiles, 0, (most, t) => max(most, t.x + t.w))
+        let bottom = reduce(tiles, 0, (most, t) => max(most, t.y + t.h))
+        HStack(spacing: 0) {
+            Spacer()
+            Text(price).font(size: 13, weight: .medium).color("#ffffff").lineLimit(1).padding(h: 12, v: 7).background("#00000080").cornerRadius(15).id("price")
+            Spacer()
+        }.frame(width: right, height: 30).margin(leading: 10, top: 6 + floor((bottom - 30) / 2))
+    }
+}.fillWidth().fillHeight()

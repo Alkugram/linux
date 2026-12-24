@@ -1,0 +1,54 @@
+meta presentation = "modal"
+meta closeButton = true
+meta width = 380
+meta fixedHeight = 400
+
+// Chooses one custom emoji: an emoji status, or the icon of a name or profile colour. Done with ["id", "seconds"];
+// id "" removes it, seconds 0 keeps it.
+//
+// State: ready, sections ([title, ids]), removes, timed (a right click offers for how long).
+
+import ui
+
+state ready = false
+state sections = []
+state removes = false
+state timed = false
+state held = ""
+
+func hours(n) = l10n("Timer.Hours_other", n)
+
+on pick(id) { ui.done(["id": id, "seconds": 0]) }
+on hold(id) {
+    if timed {
+        held = id
+        ui.menu("pickFor", [
+            ["id": 3600, "title": hours(1)], ["id": 7200, "title": hours(2)], ["id": 28800, "title": hours(8)], ["id": 172800, "title": hours(48)]
+        ])
+    }
+}
+on pickFor(seconds) { ui.done(["id": held, "seconds": seconds]) }
+
+Screen {
+    SectionGap().frame(height: 4)
+    if removes {
+        Card { ActionRow(title: l10n("Modal.Remove"), id: "remove", color: "red").onTap { emit("pick", "") } }
+        SectionGap()
+    }
+    if !ready { LoadingState().frame(height: 200) }
+    for section, s in sections key s {
+        if section.title != "" { Header(text: section.title) }
+        VStack(spacing: 4, alignment: .leading) {
+            for row, r in chunk(section.ids, 8) key r {
+                HStack(spacing: 4) {
+                    for id in row key id {
+                        ZStack { Media("peerStatus:" + id).frame(width: 28, height: 28) }
+                            .frame(width: 38, height: 38).cornerRadius(8).pressColor("surface")
+                            .onTap { emit("pick", id) }.onMenu { emit("hold", id) }.accessibility("emoji", role: "button").id("emoji" + id)
+                    }
+                }
+            }
+        }.padding(h: 24, bottom: 14).fillWidth()
+    }
+    if ready && count(sections) == 0 { EmptyState(text: l10n("RequestJoin.List.SearchEmpty.Header")) }
+}

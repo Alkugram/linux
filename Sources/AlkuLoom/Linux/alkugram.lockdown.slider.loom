@@ -1,0 +1,29 @@
+// The slide-to-confirm control of Lockdown Mode's sheet (ConfirmationSlider on the Mac, without its particles).
+state p = 0
+state label = ""
+state w = 330
+state h = 46
+
+func thumb() = h - 8
+func room() = w - 8 - thumb()
+
+on slide(x, dx, ended) {
+    // Only from the thumb: a click further on moves nothing.
+    if x - dx <= thumb() + 8 {
+        p = ended ? (dx / room() >= 0.96 ? 1 : 0) : max(0, min(1, dx / room()))
+        if ended && p == 1 { emit("confirmed") }
+    }
+}
+on step(d) { p = max(0, min(1, p + d * 0.1)) }
+on press() { if p >= 0.96 { emit("confirmed") } }
+
+ZStack(alignment: .topLeading) {
+    Rect().fill("secondary@0.14").cornerRadius(h / 2).frame(width: w, height: h)
+    if p > 0 { Rect().fill("accent@0.25").cornerRadius(h / 2).frame(width: h + room() * p, height: h) }
+    ZStack(alignment: .center) {
+        Text(l10n("Lockdown.Confirmation.SlideToConfirm")).font(size: 13, weight: .semibold).color(.text).opacity(max(0, 1 - p * 1.6))
+    }.frame(width: w, height: h)
+    ZStack(alignment: .center) {
+        Text(p >= 0.96 ? "✓" : "›").font(size: 20, weight: .semibold).color(.accentText)
+    }.frame(width: thumb(), height: thumb()).background(.accent).cornerRadius(thumb() / 2).offset(x: 4 + room() * p, y: 4)
+}.frame(width: w, height: h).onDrag { emit("slide", x + dx, dx, ended) }.accessibility(label, role: "slider").id("slider")

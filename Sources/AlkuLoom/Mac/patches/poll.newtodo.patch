@@ -1,0 +1,56 @@
+--- a/Loom/poll.newtodo.loom	2026-12-22 09:23:21
++++ b/Loom/poll.newtodo.loom	2026-12-22 09:35:27
+@@ -10,6 +10,7 @@
+ 
+ import newTodo
+ import newPoll
++import alkuText
+ import ui
+ 
+ state data = ["ready": false] from newTodo.initialData()
+@@ -23,6 +24,9 @@
+ state othersCanAdd = false
+ state pendingRewrite = nil
+ state saving = false
++// A field reports its edits only when it is bound to a slot, and a list's item cannot be bound: all fields share this
++// slot, and `.onChange` empties it again before the other fields see it.
++state typed = ""
+ 
+ func appending() = data.mode == "append"
+ func taskLimit() = max(0, data.taskLimit)
+@@ -217,14 +221,15 @@
+     let trail = 47 + (data.premium ? 24 : 0)
+     ZStack(alignment: .topTrailing) {
+         HStack(spacing: 0) {
+-            TextField(l10n("NewTodo.Input.Task.Placeholder"))
++            TextField(l10n("NewTodo.Input.Task.Placeholder"), text: $typed)
+                 .text(task.text)
++                .background("#00000000")
+                 .rich(["entities": task.entities, "transforms": false, "counter": task.enabled, "emoji": task.enabled && data.premium])
+                 .limit(data.taskTextLimit).id(task.id).fillWidth()
+                 .disabled(!task.enabled).opacity(task.enabled ? 1 : 0.5)
+-                .onChange { emit("input", task.id, newValue.text, newValue.entities ?? task.entities) }
++                .onChange { typed = ""; emit("input", task.id, newValue, alkuText.edited(task.text, newValue, task.entities)) }
+                 .onTap { emit("submit", task.id) }
+-        }.padding(leading: 14, top: 12, bottom: 12, trailing: trail).fillWidth()
++        }.padding(leading: 6, top: 7, bottom: 7, trailing: trail - 8).fillWidth()
+         if task.enabled {
+             ImageButton(image: "icon.recentDismiss", width: 24, height: 24)
+                 .id("remove." + task.id)
+@@ -247,7 +252,15 @@
+                         .limit(data.titleLimit).id("title").fillWidth().disabled(true).opacity(0.5)
+                 }.padding(leading: 14, top: 12, bottom: 12, trailing: data.premium ? 42 : 18).fillWidth()
+             } else {
+-                RichInputRow(text: $checklistTitle, id: "title", entities: titleEntities, placeholder: l10n("NewTodo.Input.Title.Placeholder"), limit: data.titleLimit, counter: true, transforms: false, emoji: data.premium)
++                HStack(spacing: 0) {
++                    TextField(l10n("NewTodo.Input.Title.Placeholder"), text: $typed)
++                        .text(checklistTitle)
++                        .background("#00000000")
++                        .rich(["entities": titleEntities, "transforms": false, "counter": true, "emoji": data.premium])
++                        .limit(data.titleLimit).id("title").fillWidth()
++                        .onChange { typed = ""; emit("input", "title", newValue, alkuText.edited(checklistTitle, newValue, titleEntities)) }
++                        .onTap { emit("submit", "title") }
++                }.padding(leading: 6, top: 7, bottom: 7, trailing: data.premium ? 34 : 10).fillWidth()
+             }
+         }.id("titleCard")
+ 

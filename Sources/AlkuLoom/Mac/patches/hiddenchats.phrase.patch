@@ -1,0 +1,15 @@
+--- a/Loom/hiddenchats.phrase.loom
++++ b/Loom/hiddenchats.phrase.loom
+@@ -1,9 +1,12 @@
+ meta priority = "medium"
++meta done = "Navigation.Done"
+ 
+ state change = false
+ state spaceActions = false
+ state minLength = 8
+ 
++on done() { emit("save") }
++
+ SettingsScreen {
+     SectionGap()
+     Card {

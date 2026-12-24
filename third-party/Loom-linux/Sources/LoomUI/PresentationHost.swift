@@ -1,0 +1,90 @@
+import LoomPlatform
+import LoomCore
+
+public final class LoomPresentationHost: LoomPlatformView {
+    #if LOOM_OWN_LAYERS
+    public override func hitTest(_ point: CGPoint) -> LoomPlatformView? { nil }
+    #endif
+
+    let foreground = LoomCALayer()
+
+    public override init(frame: CGRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        foreground.frame = bounds
+        foreground.zPosition = 1
+        layer?.addSublayer(foreground)
+    }
+
+    public required init?(coder: NSCoder) { fatalError() }
+}
+
+final class LoomHostedPresentation {
+    weak var element: Element?
+    weak var host: LoomPresentationHost?
+    weak var originalLayer: LoomCALayer?
+    var originalOffset: CGPoint = .zero
+
+    init(element: Element, host: LoomPresentationHost) {
+        self.element = element
+        self.host = host
+    }
+
+    func originalFrame(in root: LoomCALayer) -> CGRect? {
+        guard let element, let originalLayer, Renderer.reaches(originalLayer, root) else { return nil }
+        return originalLayer.convert(element.frame.offsetBy(dx: originalOffset.x, dy: originalOffset.y), to: root)
+    }
+}
+
+extension LoomView {
+    public func attachImagePlaceholder(_ layer: LoomCALayer, to element: Element, clip options: LoomImageOptions) -> Bool {
+        guard let image = element.renderObject as? ImageLayer, image.owner === element else { return false }
+        image.sublayers?.first(where: { $0.name == ImageLayer.placeholderName })?.removeFromSuperlayer()
+        if options.hasCorners {
+            let mask = LoomCAShapeLayer()
+            mask.frame = layer.bounds
+            mask.path = LoomCornerRadii(options).path(mask.bounds)
+            layer.mask = mask
+        }
+        layer.name = ImageLayer.placeholderName
+        image.addSublayer(layer)
+        return true
+    }
+
+    public func setPresentationHosts(_ hosts: [(element: Element, host: LoomPresentationHost)]) {
+        let previous = renderer.presentations
+        var next: [ObjectIdentifier: LoomHostedPresentation] = [:]
+        for (element, host) in hosts {
+            let id = ObjectIdentifier(element)
+            if let current = previous[id], current.element === element, current.host === host {
+                next[id] = current
+            } else {
+                next[id] = LoomHostedPresentation(element: element, host: host)
+            }
+        }
+        let changed = previous.values.filter { value in
+            guard let element = value.element else { return false }
+            return next[ObjectIdentifier(element)] !== value
+        } + next.values.filter { value in
+            guard let element = value.element else { return false }
+            return previous[ObjectIdentifier(element)] !== value
+        }
+        renderer.presentations = next
+        guard !changed.isEmpty else { return }
+        renderer.presentationRoutesChanged = true
+        LoomLayer.geometryGeneration &+= 1
+        for value in changed {
+            value.element?.forEachDescendant { $0.touched = true }
+            var current = value.element
+            while let element = current {
+                element.touched = true
+                current = element.parent
+            }
+        }
+        updateForReorder(animation: 0, curve: nil)
+    }
+
+    public func unprojectedFrame(of element: Element) -> CGRect? {
+        renderer.presentations[ObjectIdentifier(element)]?.originalFrame(in: renderer.root)
+    }
+}

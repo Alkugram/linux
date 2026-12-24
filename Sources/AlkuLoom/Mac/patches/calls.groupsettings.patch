@@ -1,0 +1,22 @@
+--- a/Loom/calls.groupsettings.loom
++++ b/Loom/calls.groupsettings.loom
+@@ -364,9 +364,11 @@
+         Header(text: l10n("VoiceChat.Settings.Output"))
+         Card { SelectorRow(title: l10n("VoiceChat.Settings.Output.Device"), value: outputValue(), id: "output") }
+         if !call.isStream {
++            if call.hasShortcuts {
+             SectionGap()
+             Header(text: l10n("VoiceChat.Settings.PushToTalk.Title"))
+             Card { SwitchRow(title: l10n("VoiceChat.Settings.PushToTalk.Enabled"), on: call.mode != "none", id: "ptt") }
++            }
+             if call.mode != "none" {
+                 SectionGap()
+                 Header(text: l10n("VoiceChat.Settings.InputMode"))
+@@ -384,6 +386,7 @@
+                     Text(l10n("VoiceChat.Settings.PushToTalk.Access")).font(.caption).color(.red).markdown().onLink { emit("link", url) }.padding(leading: 36, top: 4, bottom: 7, trailing: 20)
+                 } else if call.permission == true {
+                     Desc(text: l10n("VoiceChat.Settings.PushToTalk.Desc"))
++                    if call.shortcutInfo != nil { Desc(text: call.shortcutInfo) }
+                 }
+             }
+             SectionGap()

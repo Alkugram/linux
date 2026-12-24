@@ -1,0 +1,18 @@
+// The panel over a typed emoji with custom emoji for it (InputSwapSuggestionsPanel): a bubble with a notch over the emoji
+// that hosts input.swap.suggestions.loom as its `swap:list` media. Clicks beside it go through to the chat.
+// The host sets `p` and `fill`.
+
+meta background = "clear"
+
+state p = ["open": false, "x": 0, "y": 0, "w": 50, "path": ""]
+state fill = "background"
+
+ZStack(alignment: .topLeading) {
+    if p.open {
+        ZStack(alignment: .topLeading) {
+            Path(p.path).fill(fill).frame(width: p.w, height: 45).shadow(radius: 3, color: "#000000", y: 2, opacity: 0.15)
+            Media("swap:list").frame(width: p.w, height: 40)
+        }.frame(width: p.w, height: 45)
+            .margin(leading: p.x, top: p.y).transition("fade/0.2/easeOut").id("swap.panel")
+    }
+}

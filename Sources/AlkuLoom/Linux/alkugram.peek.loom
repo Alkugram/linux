@@ -1,0 +1,27 @@
+// AlkuGram for Linux: a sticker, an emoji or a GIF held under the pointer, large over the window
+// (StickerPreviewModalView, GifPreviewModalView: at most 300 points, the sticker's emoji at the top of a 500-point box).
+meta background = "clear"
+meta acceptsFocus = false
+
+state media = ""
+state emoji = ""
+state w = 300
+state h = 300
+state box = 500
+state radius = 0
+state turn = 0
+
+ZStack {
+    Rect().fill(color("#000000", opacity: 0.6)).fillWidth().fillHeight()
+    if media != "" {
+        ZStack {
+            for name in [media + "\n" + str(turn)] key name {
+                Media(media).frame(width: w, height: h).cornerRadius(radius).clip(radius > 0)
+                    .keyframes(scale: [0.5, 1.04, 1], duration: 0.2)
+            }
+            if emoji != "" {
+                VStack(spacing: 0) { Text(emoji).font(size: 30).textAlign(.center); Spacer() }.frame(height: box).fillWidth()
+            }
+        }.frame(width: box, height: box)
+    }
+}.fillWidth().fillHeight()

@@ -1,0 +1,69 @@
+// A form in a modal (ModalForm), the rows of the Mac's InputDataUI: cards of text fields, switches and choices under
+// their headers, an error under the card whose row failed. The host reads the values from the state when Done is
+// pressed (or Return in the last field): a text row `slot` n has its text in `t<n>`; `on` holds the switched-on rows'
+// ids; `chosen` one {row, option} per choice row.
+meta presentation = "modal"
+meta closeButton = true
+meta background = "background"
+meta returnKey = "primary"
+
+state sections = []
+state t0 = ""
+state t1 = ""
+state t2 = ""
+state t3 = ""
+state t4 = ""
+state t5 = ""
+state t6 = ""
+state t7 = ""
+state on = []
+state chosen = []
+state error = ["row": "", "text": ""]
+
+on toggle(id) { if contains(on, id) { on = filter(on, x => x != id) } else { on.append(id) } }
+on choose(row, option) {
+    chosen = filter(chosen, c => c.row != row)
+    chosen.append(["row": row, "option": option])
+}
+
+component FormField(text, r) {
+    InputRow(text: text, id: r.id, placeholder: r.title, limit: r.limit, secure: r.secure, counter: !r.secure && r.limit > 30, allow: r.allow)
+}
+
+Screen {
+    SectionGap().frame(height: 10)
+    for s, si in sections key si {
+        if si > 0 { SectionGap() }
+        if s.header != "" { Header(text: s.header) }
+        Card(trailing: 0) {
+            for r, i in s.rows key r.id {
+                if i > 0 { RowSeparator() }
+                if r.kind == "text" {
+                    if r.slot == 0 { FormField(text: $t0, r: r) }
+                    if r.slot == 1 { FormField(text: $t1, r: r) }
+                    if r.slot == 2 { FormField(text: $t2, r: r) }
+                    if r.slot == 3 { FormField(text: $t3, r: r) }
+                    if r.slot == 4 { FormField(text: $t4, r: r) }
+                    if r.slot == 5 { FormField(text: $t5, r: r) }
+                    if r.slot == 6 { FormField(text: $t6, r: r) }
+                    if r.slot == 7 { FormField(text: $t7, r: r) }
+                } else if r.kind == "toggle" {
+                    SwitchRow(title: r.title, on: contains(on, r.id), id: r.id, controlled: true)
+                } else {
+                    let picked = any(chosen, c => c.row == r.row && c.option == r.option)
+                    HStack(spacing: 0) {
+                        RowTitle(text: r.title)
+                        Spacer()
+                        RowCheck(on: picked)
+                    }.padding(h: rowInset).frame(height: listRowHeight).fillWidth().pressColor(.highlight)
+                        .onTap { emit("choose", r.row, r.option) }.accessibility(r.title, role: "radioButton", value: picked).id(r.id)
+                }
+            }
+        }
+        if error.text != "" && any(s.rows, r => r.id == error.row || r.row == error.row) {
+            // InputError without its fade, which Loom for Linux can draw upside down.
+            Text(error.text).font(.body).color(.red).padding(leading: headerInset, top: 2, bottom: 2, trailing: pageInset)
+        }
+        if s.footer != "" { Footer(text: s.footer) }
+    }
+}

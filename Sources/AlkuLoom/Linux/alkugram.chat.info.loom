@@ -1,0 +1,46 @@
+import chatPane
+
+// The chat info panel at the right of the chat, as Telegram for macOS's peer info page shows a chat (peer.info.page:
+// the avatar and name centred at the top, then a card of rows with a grey label over each value: mobile, username,
+// bio, or a group's info and link). Read-only.
+
+meta background = "clear"
+
+state w = 320
+state h = 600
+state p = ["open": false, "title": "", "status": "", "avatar": "", "online": false, "rows": []] from chatPane.info()
+
+ZStack(alignment: .topLeading) {
+    if p.open {
+        Rect().background("surface").frame(width: w, height: h)
+        Rect().background("separator").frame(width: 1, height: h)
+        ScrollView {
+            VStack(alignment: .center, spacing: 0) {
+                Spacer().frame(width: 1, height: 52)
+                Image(p.avatar).frame(width: 80, height: 80).accessibility(role: "none").id("info.avatar")
+                Spacer().frame(width: 1, height: 14)
+                Text(p.title).font(size: 17, weight: .semibold).color("text").lineLimit(2).frame(maxWidth: w - 40).id("info.title")
+                Spacer().frame(width: 1, height: 3)
+                Text(p.status).font(size: 13).color(p.online ? "accent" : "secondary").lineLimit(1).frame(maxWidth: w - 40).id("info.status")
+                if p.rows.count > 0 {
+                    Spacer().frame(width: 1, height: 22)
+                    VStack(alignment: .leading, spacing: 0) {
+                        for r in p.rows key r.id {
+                            if r.id > 0 {
+                                Rect().background("separator").frame(width: w - 40 - 16, height: 0.5).margin(leading: 16)
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(r.label).font(size: 13).color("secondary").lineLimit(1)
+                                Text(r.value).font(size: 14).color(r.link ? "link" : "text").lineLimit(8)
+                                    .frame(maxWidth: w - 40 - 32)
+                            }.padding(leading: 16).padding(top: 10).padding(bottom: 10).id("info.row.\(r.id)")
+                        }
+                    }.frame(width: w - 40).background("card").cornerRadius(10)
+                }
+            }.frame(width: w)
+        }.frame(width: w, height: h)
+        Image("icon.chatInputDismiss").frame(width: 30, height: 30).margin(leading: w - 42, top: 12)
+            .pressScale(0.9).cursor("pointingHand").onTap { chatPane.closeInfo() }
+            .accessibilityLabel("Close").id("info.close")
+    }
+}.frame(width: w, height: h)

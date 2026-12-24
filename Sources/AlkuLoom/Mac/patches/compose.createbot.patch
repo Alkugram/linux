@@ -1,0 +1,24 @@
+--- a/Loom/compose.createbot.loom
++++ b/Loom/compose.createbot.loom
+@@ -128,8 +128,10 @@
+             Text(l10n("CreateBot.Description", managerUsername)).font(.body).color(.text).textAlign(.center)
+                 .markdown(["weight": "bold", "color": "accent"])
+         }.pixelCenter("round").padding(h: pageInset, top: 15, bottom: 5).fillWidth()
+-        ModalChromeButton(image: "icon.glassClose").id("dismiss").onTap { emit("cancel") }
+-            .accessibility(l10n("VoiceOver.Common.Close"), role: "button").padding(leading: 10, top: 10)
++        HStack(spacing: 0) {
++            ModalChromeButton(image: "icon.glassClose", glass: false).id("dismiss").onTap { emit("cancel") }
++                .accessibility(l10n("VoiceOver.Common.Close"), role: "button")
++        }.padding(leading: 10, top: 10)
+     }.fillWidth()
+     SectionGap()
+     Header(text: l10n("CreateBot.BotNameHeader"))
+@@ -137,7 +139,7 @@
+         InputRow(text: $botName, id: "bot_name", placeholder: l10n("CreateBot.BotNamePlaceholder"), limit: 64, counter: true)
+     }
+     SectionGap()
+-    Header(text: l10n("CreateBot.BotUsernameHeader"))
++    Header(text: l10n("CreateBot.BotUsernameHeader") + (botUsername == "" ? "" : ": @" + botUsername + createBot.suffix(botUsername)))
+     Card {
+         InputRow(text: $botUsername, id: "bot_username", limit: 32, prefix: "@", suffix: createBot.suffix(botUsername))
+     }

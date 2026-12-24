@@ -1,0 +1,78 @@
+--- a/Loom/calls.groupcall.loom
++++ b/Loom/calls.groupcall.loom
+@@ -290,7 +290,7 @@
+ 
+ component TitleBar() {
+     let showHide = showHidePeersButton()
+-    let buttonCount = showHide ? 3 : 2
++    let buttonCount = showHide ? 2 : 1
+     let titleReserve = 125 + 41 * buttonCount
+     let titleWidth = max(0, width - titleReserve - (data.isRecording ? 48 : 0))
+     ZStack(alignment: .center) {
+@@ -333,11 +333,6 @@
+                     .id("hide-peers-btn")
+                     .accessibility(l10n(data.hideParticipants ? "VoiceOver.Common.Show" : "VoiceOver.Common.Hide"), role: "button")
+             }
+-            ImageButton(image: data.windowPinned ? "gc.unpinWindow" : "gc.pinWindow", width: 36, height: 36, scale: 1.03, hardImage: true)
+-                .glass(radius: 999, appearance: "dark", interactive: true)
+-                .onTap { emit("togglePinWindow") }
+-                .id("pin-window-btn")
+-                .accessibility(l10n(data.windowPinned ? "VoiceOver.Common.Unpin" : "VoiceOver.Common.Pin"), role: "button")
+             ImageButton(image: "gc.settingsSmall", width: 36, height: 36, scale: 1.03, hardImage: true)
+                 .glass(radius: 999, appearance: "dark", interactive: true)
+                 .onTap { emit("openSettings") }
+@@ -847,6 +842,7 @@
+                             accessibilityValue: l10n(data.hasVideo ? "VoiceOver.Common.On" : "VoiceOver.Common.Off"),
+                             animatedIcon: "video"
+                         )
++                        if data.canShareScreen {
+                         CallActionButton(
+                             id: "screen-btn",
+                             icon: "",
+@@ -857,6 +853,7 @@
+                             accessibilityValue: l10n(data.hasScreencast ? "VoiceOver.Common.On" : "VoiceOver.Common.Off"),
+                             animatedIcon: "screen"
+                         )
++                        } else { Spacer().frame(width: 48) }
+                     } else {
+                         CallActionButton(
+                             id: "left-action-btn",
+@@ -954,29 +951,28 @@
+ }
+ 
+ component SendMessageOverlay(sidebar = false) {
+-    let leading = round((width - 350) / 2) - (sidebar ? 100 : 0)
++    let leading = round((width - 340) / 2) - (sidebar ? 100 : 0)
+     let bottom = isFullScreenView() && data.hasMainVideo ? 129 : 104
+     ZStack(alignment: .bottomLeading) {
+         Rect().background("#00000099").fillWidth().fillHeight()
+             .onTap { emit("closeMessageInput") }
+             .id("message-overlay-backdrop")
+         VStack(spacing: 10, alignment: .center) {
+-            Media("gcReactions").frame(width: 350, height: 50).id("reactions-bar")
++            HStack(spacing: 4, alignment: .center) {
++                for e, i in ["👍", "❤️", "🔥", "😁", "🎉", "👏", "🤔"] key i {
++                    Button { Text(e).font(size: 24) }.spacing(0).justify(.center).frame(width: 40, height: 40).pressScale(1.1)
++                        .onTap { groupCallScreen.sendMessage(e, []) }.id("reaction-" + str(i)).accessibility(e, role: "button")
++                }
++            }.padding(h: 10).frame(height: 50).glass(radius: 25, appearance: "dark", shadow: true, border: true).id("reactions-bar")
+             HStack(spacing: 0, alignment: .center) {
+                 TextField(l10n("GroupCall.Input.Placeholder"), text: $messageText)
+                     .rich(["entities": messageEntities, "transforms": true, "fullTransforms": true, "selectOnShake": false, "measurementWidth": 270, "appearance": "dark"])
+                     .limit(data.messageLimit)
+-                    .id("message-input")
+-                    .frame(width: 235, minHeight: 34, maxHeight: 200)
++                    .id("message-input").background("#00000000")
++                    .frame(width: 275, minHeight: 34, maxHeight: 200)
+                     .margin(trailing: 20)
+                     .onChange { emit("input", "message-input", messageText, newValue.entities ?? messageEntities) }
+                     .onTap { emit("submit", "message-input") }
+-                ImageButton(image: "gc.emoji", width: 30, height: 30, scale: 1.03)
+-                    .margin(trailing: 10)
+-                    .onHover { if hovering { emit("openMessageEmoji") } }
+-                    .onTap { emit("openMessageEmoji") }
+-                    .id("message-emoji-btn")
+-                    .accessibility(l10n("VoiceOver.Common.Emoji"), role: "button")
+                 ImageButton(image: "gc.sendMessage", width: 25, height: 25, scale: 1.03)
+                     .onTap { emit("sendMessage") }
+                     .id("send-message-btn")

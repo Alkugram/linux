@@ -1,0 +1,43 @@
+// AlkuGram for Linux: Saved Messages' tags under the search field, as the Mac's HeaderSearchTags draws them
+// (chat.header.part.search.loom): labels with a point, an emoji, its name if it has one and how many messages carry it, in
+// a row that scrolls sideways. SavedTagStrip.swift lays them out.
+//
+// The host sets tags and add, and gets pick(id), menu(id), unlock() and premium().
+meta background = "clear"
+
+state tags = []
+state add = nil
+state width = 356
+
+ZStack(alignment: .topLeading) {
+    ScrollView(.horizontal, wheel: "horizontal") {
+        HStack(spacing: 0) {
+            for t in tags key t.id {
+                ZStack(alignment: .topLeading) {
+                    ZStack(alignment: .topLeading) {
+                        Image(t.bg).frame(width: t.w, height: 26)
+                        if t.lock { Image("icon.premiumLock").frame(width: 24, height: 24).margin(leading: 4, top: 1) }
+                        if t.media != "" { Media(t.media).frame(width: 16, height: 16).margin(leading: 5, top: 5).disabled(true).accessibility(role: "none") }
+                        if t.title != "" { Text(t.title).font(size: 13).color(t.ink).lineLimit(1).margin(leading: t.titleX, top: t.textY) }
+                        if t.count != "" { Text(t.count).font(size: 13).color(t.ink).lineLimit(1).margin(leading: t.countX, top: t.textY) }
+                    }.frame(width: t.w, height: 26).opacity(t.enabled ? 1 : 0.8).margin(leading: 5, top: 7)
+                        .pressScale(t.enabled ? 1.03 : 1).pressOpacity(1).cursor(t.enabled ? "pointingHand" : "arrow")
+                        .onTap { if t.lock { emit("unlock") } else { if t.enabled { emit("pick", t.id) } } }
+                        .onMenu { if !t.lock { emit("menu", t.id) } }
+                        .onLongPress { if !t.lock { emit("menu", t.id) } }
+                        .accessibility(t.title + " " + t.count, role: "button").id("tag:" + t.id)
+                }.frame(width: t.w + 10, height: 40)
+            }
+        }
+    }.frame(width: width, height: 40)
+    if add != nil {
+        let x = 46 + add.w
+        ZStack(alignment: .topLeading) {
+            Image(add.bg).frame(width: add.w + 6, height: 22).margin(leading: 24, top: 9)
+            Text(add.title).font(size: 13).color(.accent).lineLimit(1).margin(leading: 30, top: 12)
+            Text(add.second).font(size: 13).color(.secondary).lineLimit(1).margin(leading: x, top: 12)
+            Image(add.chevron).frame(width: 7, height: 12).margin(leading: x + add.secondW + 5, top: 15)
+        }.frame(width: width, height: 40).pressScale(1.03).pressOpacity(1).cursor("pointingHand")
+            .accessibility(add.title + " " + add.second, role: "button").id("tags.add").onTap { emit("premium") }
+    }
+}.frame(width: width, height: 40)

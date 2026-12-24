@@ -1,0 +1,18 @@
+// The Mac's emoji popover (EmojiesController in TGUIKit's Popover: 350 by 300) over the window: a card of radius 20 with the
+// host's `emojiPopover:page` in it. EmojiPopover+Host.swift opens and closes it.
+
+meta background = "clear"
+
+state w = 800
+state h = 600
+state p = ["open": false, "x": 0, "y": 0, "w": 350, "h": 300]
+
+ZStack(alignment: .topLeading) {
+    if p.open {
+        ZStack {
+            ZStack { Media("emojiPopover:page").frame(width: p.w, height: p.h).id("popover.body") }
+                .frame(width: p.w, height: p.h).background("card").cornerRadius(20).cornerRadius(curve: "continuous").clip()
+        }.frame(width: p.w, height: p.h).glass(radius: 20, shadow: true, border: true)
+            .margin(leading: p.x, top: p.y).transition("fade/0.2/easeOut").id("popover.panel")
+    }
+}.frame(width: w, height: h)

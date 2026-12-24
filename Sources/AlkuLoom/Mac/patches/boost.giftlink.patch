@@ -1,0 +1,16 @@
+--- a/Loom/boost.giftlink.loom
++++ b/Loom/boost.giftlink.loom
+@@ -32,11 +32,8 @@
+ }
+ 
+ on primary() {
+-    if canUse() {
+-        giftLink.apply()
+-        ui.toast(l10n("GiftLink.UseSuccess"))
+-    }
+-    ui.done()
++    // AlkuGram for Linux: the host asks before it uses the code.
++    if canUse() { ui.done("use") } else { ui.done() }
+ }
+ 
+ on link(url) {

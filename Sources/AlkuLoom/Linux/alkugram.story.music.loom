@@ -1,0 +1,55 @@
+// Which part of an audio file a story plays: the strip of the video editors, without pictures. StoryMusicPage hears it.
+meta presentation = "modal"
+meta width = 320
+meta closeButton = true
+meta returnKey = "primary"
+meta autoFocus = false
+
+import videoTrim
+
+// StoryCreationLoomLibrary's soundtrack slider: up to one and a half times as loud.
+component Loudness(title, value, name) {
+    VStack(spacing: 2, alignment: .leading) {
+        HStack(spacing: 8) {
+            Text(title).font(size: 12).color("grayText").lineLimit(1)
+            Spacer()
+            Text("\(round(value * 100))%").font(size: 12).color("grayText").monospaced("digits").lineLimit(1)
+        }.fillWidth()
+        Slider(value, min: 0.0, max: 1.5, lineWidth: 3)
+            .tint(.accent).background("#ffffff38").foreground("#ffffff")
+            .frame(width: 280, height: 19)
+            .accessibility(title).id("music." + name)
+            .onChange { emit("loudness", name, newValue) }
+    }.fillWidth()
+}
+
+state timeline = nil from videoTrim.state("music", 280.0, 48.0)
+state s = ["title": "", "performer": "", "playing": false, "length": "", "volume": 1.0, "own": nil]
+
+on trimPointer(id, phase, value) { videoTrim.pointer(id, phase, value) }
+on trimSelect(id) { videoTrim.select(id) }
+on trimKey(id, name) { videoTrim.key(id, name) }
+on key(name) {
+    if name == "left" || name == "right" { videoTrim.key("music", name) }
+    else if name == "space" { emit("play") }
+    else { emit("pass") }
+}
+
+ScrollView { VStack(spacing: 14) {
+    HStack(spacing: 10, alignment: .center) {
+        Button {
+            Image("storyCreation:icon:" + (s.playing ? "pause" : "play")).frame(width: 16, height: 16).contentMode(.fit)
+        }.spacing(0).justify(.center).frame(width: 36, height: 36).background("#3a3a3c").cornerRadius(18)
+            .accessibility(l10n(s.playing ? "Story.CreationView.Pause" : "Story.CreationView.Play")).id("music.play").onTap { emit("play") }
+        VStack(spacing: 1, alignment: .leading) {
+            Text(s.title).font(size: 13, weight: .medium).color("text").lineLimit(1)
+            if s.performer != "" { Text(s.performer).font(size: 12).color("grayText").lineLimit(1) }
+        }.fillWidth()
+        Text(s.length).font(size: 12).color("grayText").lineLimit(1)
+    }.fillWidth()
+    ZStack(alignment: .topLeading) {
+        if timeline != nil { TrimTimeline(t: timeline, id: "music") }
+    }.frame(width: 280, height: 48).background("#000000").cornerRadius(8)
+    Loudness(title: l10n("Story.CreationView.SoundtrackVolume"), value: s.volume, name: "volume")
+    if s.own != nil { Loudness(title: l10n("Story.CreationView.ClipVolume"), value: s.own, name: "own") }
+}.padding(h: 20, top: 6, bottom: 16).fillWidth() }

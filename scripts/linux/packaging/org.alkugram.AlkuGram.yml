@@ -1,0 +1,45 @@
+# Flatpak manifest of AlkuGram for Linux. Local builds only; nothing here is published.
+#
+# It packs the portable tree that scripts/linux/package.sh leaves in dist/AlkuGram.AppDir/usr (built on Ubuntu 24.04,
+# with TDLib, the Swift runtime, FFmpeg, rlottie and the Inter font inside), so it ships the same files as the
+# tarball. On a machine with flatpak-builder, after `scripts/linux/package.sh build pack`:
+#
+#   flatpak-builder --user --install --force-clean dist/flatpak scripts/linux/packaging/org.alkugram.AlkuGram.yml
+#
+# flatpak-builder needs user namespaces, which an unprivileged Docker container does not have, so this file has not
+# been built. A Flathub submission would have to build TDLib and the app from source instead.
+id: org.alkugram.AlkuGram
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: alkugram
+build-options:
+  # Stripped already, and stripping again after patchelf can damage the libraries.
+  strip: false
+  no-debuginfo: true
+finish-args:
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  - --socket=pulseaudio
+  # The media viewer saves here. Everything else is picked through the file chooser portal.
+  - --filesystem=xdg-download
+  - --talk-name=org.freedesktop.Notifications
+  # Where the computer is, asked when a location is sent (GeoClue asks the user).
+  - --system-talk-name=org.freedesktop.GeoClue2
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # The app reads ~/.config/AlkuGram (api.json, settings.json); the sandbox keeps that folder in
+  # ~/.var/app/org.alkugram.AlkuGram/.config/AlkuGram, so api.json goes there and the host's folder stays closed.
+  - --persist=.config/AlkuGram
+modules:
+  - name: alkugram
+    buildsystem: simple
+    build-commands:
+      - cp -a bin lib share /app/
+      - sed -i '/^TryExec=/d' /app/share/applications/org.alkugram.AlkuGram.desktop
+      - if [ -e /app/share/metainfo/org.alkugram.AlkuGram.appdata.xml ]; then mv /app/share/metainfo/org.alkugram.AlkuGram.appdata.xml /app/share/metainfo/org.alkugram.AlkuGram.metainfo.xml; fi
+    sources:
+      - type: dir
+        path: ../../../dist/AlkuGram.AppDir/usr

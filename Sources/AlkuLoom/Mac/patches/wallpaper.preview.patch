@@ -1,0 +1,21 @@
+--- a/Loom/wallpaper.preview.loom
++++ b/Loom/wallpaper.preview.loom
+@@ -212,7 +212,8 @@
+         }
+ 
+         if count(data.colors) > 0 || data.patternImage != "" {
+-            Wallpaper(colors: data.colors, rotation: data.rotation, phase: phase, pattern: data.patternImage, intensity: data.patternIntensity, invert: data.invert)
++            // The host draws it as the chat does: the pattern, its strength and the dark theme's look.
++            Image(data.patternImage).contentMode("fill")
+                 .fillWidth()
+                 .fillHeight()
+                 .accessibility(role: "none")
+@@ -343,7 +344,7 @@
+                             for p in data.patterns key p.id {
+                                 ZStack(alignment: .topTrailing) {
+                                     if p.isNone {
+-                                        Wallpaper(colors: data.colors, rotation: data.rotation, phase: phase)
++                                        Image(p.thumb)
+                                             .frame(width: 80, height: 80)
+                                             .cornerRadius(12)
+                                             .clip()

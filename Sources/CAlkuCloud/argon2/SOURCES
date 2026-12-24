@@ -1,0 +1,3 @@
+AlkuGram for macOS, commit efb341a404f5cca2faf390f478ef9a7668c1f35c
+packages/HiddenSpace/Sources/HiddenSpaceArgon2, unchanged (CC0 or Apache 2.0). include/argon2.h lies beside the rest here.
+It is what the Mac's presence registry hashes with; iOS has the same reference code in third-party/argon2.

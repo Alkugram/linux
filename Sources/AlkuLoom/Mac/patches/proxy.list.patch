@@ -1,0 +1,13 @@
+
+--- a/Loom/proxy.list.loom
++++ b/Loom/proxy.list.loom
+@@ -6,7 +6,8 @@
+ 
+ import proxy
+ 
+-state showUseCalls = true
++// Linux: calls (tgcalls) take their connection from TDLib, so there is no switch of their own.
++state showUseCalls = false
+ state settings = ["enabled": false, "selectedKind": nil, "serverCount": 0, "calls": false] from proxy.settings()
+ state servers = [] from proxy.servers()
+ 

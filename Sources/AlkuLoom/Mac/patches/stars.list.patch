@@ -1,0 +1,45 @@
+--- a/Loom/stars.list.loom
++++ b/Loom/stars.list.loom
+@@ -148,7 +148,6 @@
+ }
+ 
+ on openAffiliate() {
+-    ui.done()
+     starsList.openAffiliate()
+ }
+ 
+@@ -541,7 +540,7 @@
+ 
+                     if count(data.transactions) > 0 {
+                         let txs = visibleTransactions()
+-                        let txFooter = count(txs) > 0 && (data.isLoading || data.canLoadMoreTransactions)
++                        let txFooter = data.isLoading || data.canLoadMoreTransactions
+                         SectionGap()
+                         Header(text: l10n("Star.List.Transactions.Header"))
+                         Card(trailing: txFooter ? 1 : 0) {
+@@ -553,17 +552,17 @@
+                                         TransactionRow(tx: tx)
+                                     }
+                                 }
+-                                if data.isLoading {
+-                                    RowSeparator(inset: 50)
+-                                    LoadingRow().id("tx-loading")
+-                                } else if data.canLoadMoreTransactions {
+-                                    RowSeparator(inset: 50)
+-                                    ShowMoreListRow(id: "tx-more", text: l10n("Star.List.Transactions.ShowMore"))
+-                                        .onTap { starsList.loadMoreTransactions() }
+-                                }
+                             } else {
+                                 Text(l10n(txEmptyKey())).font(.body).color(.text).padding(h: rowInset, v: 12).fillWidth().id("tx-empty")
+                             }
++                            if data.isLoading {
++                                RowSeparator(inset: 50)
++                                LoadingRow().id("tx-loading")
++                            } else if data.canLoadMoreTransactions {
++                                RowSeparator(inset: 50)
++                                ShowMoreListRow(id: "tx-more", text: l10n("Star.List.Transactions.ShowMore"))
++                                    .onTap { starsList.loadMoreTransactions() }
++                            }
+                         }
+                     }
+                 } else {

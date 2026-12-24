@@ -1,0 +1,45 @@
+import "./chat.input.keyboard.view.loom"
+
+// A bot's keyboard under the composer's field, as chat.input.loom places it: a glass shape 13 from both sides with the
+// Mac's keys (chat.input.keyboard.view.loom) 3 points in, scrolling when they are more than five rows and a half.
+
+component KeyboardToggle(on) {
+    Image(on ? "icon.chatReplyMarkupActive" : "icon.chatReplyMarkup").frame(width: 30, height: 30)
+        .pressScale(0.9).cursor("pointingHand").onTap { emit("composer", "keyboard") }
+        .accessibility(l10n("AlkuGram.Bot.Keyboard"), role: "button")
+}
+
+component BotKeyboard(k, tint, w) {
+    ZStack(alignment: .topLeading) {
+        ZStack {}.frame(width: w - 26, height: k.h).glass(radius: 19, tint: tint, shadow: true, border: true)
+        ScrollView {
+            ChatInputKeyboardPart(key: "keys", st: ["kb": k.kb, "motion": 0])
+        }.frame(width: w - 32, height: k.h - 6).cornerRadius(16).clip().margin(leading: 3, top: 3).id("keyboard.scroll")
+    }.frame(width: w - 26, height: k.h).margin(leading: 13)
+}
+
+// The bot's menu button (ChatInputBotMenuShared): an accent shape 3 inside the glass; for commands the Mac's lines that
+// turn into a cross while the list shows (its bot_menu_close animation, here as its first and last frame), for a mini app
+// the app's title too.
+component BotMenuButton(m, w) {
+    let titled = m.title != "" && w > 40
+    ZStack(alignment: .topLeading) {
+        Rect().frame(width: w - 6, height: 34).cornerRadius(17).fill("accent").margin(leading: 3, top: 3)
+        ZStack {
+            if m.app {
+                Svg("""<svg width="30" height="30" viewBox="0 0 30 30"><rect x="7.8" y="7.8" width="14.4" height="14.4" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12.2 H22" stroke="currentColor" stroke-width="1.7"/></svg>""")
+                    .rasterize(false).color("accentText").frame(width: 30, height: 30)
+            } else if m.open {
+                Svg("""<svg width="30" height="30" viewBox="0 0 30 30"><path d="M9.7 9.7 L20.3 20.3 M20.3 9.7 L9.7 20.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>""")
+                    .rasterize(false).color("accentText").frame(width: 30, height: 30).transition("fade|fade").animation(duration: 0.15)
+            } else {
+                Svg("""<svg width="30" height="30" viewBox="0 0 30 30"><path d="M8.5 10 H21.5 M8.5 15 H21.5 M8.5 20 H21.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>""")
+                    .rasterize(false).color("accentText").frame(width: 30, height: 30).transition("fade|fade").animation(duration: 0.15)
+            }
+        }.frame(width: 30, height: 30).margin(leading: 5, top: 5)
+        if titled {
+            Text(m.title).font(size: 13, weight: .medium).color("accentText").lineLimit(1).frame(maxWidth: w - 50).margin(leading: 38, top: 12)
+        }
+    }.frame(width: w, height: 40).pressScale(0.95).cursor("pointingHand").onTap { emit("composer", "botmenu") }
+        .accessibility(m.label, role: "button")
+}

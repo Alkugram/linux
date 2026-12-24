@@ -1,0 +1,46 @@
+--- a/Loom/appearance.edittheme.loom
++++ b/Loom/appearance.edittheme.loom
+@@ -96,7 +96,7 @@
+ 
+ ZStack(alignment: .topLeading) {
+     if data.ready {
+-        Wallpaper(invert: data.dark).id("wallpaper-" + str(data.revision)).fillWidth().fillHeight()
++        Rect().fill(data.backdrop).id("wallpaper-" + str(data.revision)).fillWidth().fillHeight()
+     }
+     ScrollView {
+         VStack(alignment: .leading, spacing: 0) {
+@@ -112,24 +112,7 @@
+                     Divider().padding(h: pageInset)
+                 }.fillWidth().background(.card)
+ 
+-                ZStack(alignment: .bottom) {
+-                    VStack(alignment: .leading, spacing: 0) {
+-                        HStack(spacing: 0) {
+-                            let prefix = themeLinkPrefix()
+-                            TextField("", text: $slug).prefix(prefix).id("input_slug").limit(max(1, 64 - utf16(prefix))).fillWidth()
+-                                .accessibility(prefix + l10n("EditTheme.SlugPlaceholder"))
+-                                .onChange { emit("input", "input_slug", newValue) }.onTap { emit("primary") }
+-                        }.pixelCenter().padding(leading: 20, top: 8, bottom: 6, trailing: 20).fillWidth()
+-
+-                        let error = slugError()
+-                        if error != "" {
+-                            let key = error == "invalid" ? "EditTheme.SlugError.Format" : error == "occupied" ? "EditThame.Name.AlreadyTaken" : "EditTheme.SlugError.AlreadyExists"
+-                            Text(l10n(key)).font(.body).color(.red).padding(h: pageInset).offset(y: -6).id("slug_error")
+-                        }
+-                    }.fillWidth()
+-                    Divider().padding(h: pageInset)
+-                }.fillWidth().background(.card)
+-                Description(text: l10n("EditTheme.SlugDesc"))
++                // Linux: a theme is a file on this computer and has no link.
+                 EditorSectionGap()
+ 
+                 if previewReady {
+@@ -141,7 +124,7 @@
+                     RowTitle(text: l10n(data.hasFile ? "EditTheme.SelectUpdatedFile" : "EditTheme.SelectFile"), color: "accent")
+                     Spacer()
+                 }.padding(h: pageInset).pixelCenter().background(.card)
+-                Description(text: l10n(data.hasFile ? "EditTheme.SelectUpdatedFileDesc" : "EditTheme.SelectFileDesc"))
++                Description(text: l10n("AlkuGram.Theme.FileDesc"))
+                 EditorSectionGap(height: 20)
+             }
+         }.fillWidth()

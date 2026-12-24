@@ -1,0 +1,28 @@
+title "InputAttach.Popover.Picture"
+meta presentation = "modal"
+meta closeButton = true
+meta button = "StoryCreationCamera.TakePhoto"
+meta cancelButton = ""
+meta buttonEnabled = "ready"
+meta returnKey = "primary"
+meta size = "fixed"
+meta width = 480
+meta height = 346
+
+// A photo from the camera (the Mac has the system's picture taker there). Camera+Host.swift takes the photo when the main
+// button is pressed, then the button uses it and the other one (cancel) takes another.
+//
+// State: ready (the button answers), text (why there is no picture).
+
+state ready = false
+state text = ""
+
+on cancel() { emit("again") }
+
+ZStack {
+    Rect().fill("#000000").frame(width: 440, height: 330).cornerRadius(10)
+    Media("cameraPhoto:preview").frame(width: 440, height: 330).accessibility(l10n("InputAttach.Popover.Picture"), role: "image").id("camera.preview")
+    if text != "" {
+        Text(text).font(size: 13).color("#ffffff").textAlign(.center).padding(h: 40).frame(maxWidth: 440).id("camera.text")
+    }
+}.fillWidth().fillHeight()

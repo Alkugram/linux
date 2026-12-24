@@ -1,0 +1,41 @@
+// The selection bar in place of the composer while messages are selected: Telegram for macOS's
+// chat.input.selection.loom as ChatInputSelectionLayoutCache lays it out, in glass (ChatInputSelectionGlassAction):
+// Delete in a 40-point glass circle 12 from the left, Forward 12 from the right (icons
+// Icon_MessageActionPanelDelete / Forward in the text colour, at 0.3 and disabled when not allowed), and the count
+// ("Select messages" / "N messages selected", medium 14, grayText when nothing can be done) in a glass capsule its
+// width + 20, centred. The host sets `s` {on, x, y, w, text, dim, canDelete, canForward} (the composer's frame in the
+// window) and gets `selection` events: "delete", "forward".
+
+meta background = "clear"
+
+state w = 800
+state h = 600
+state tint = [1, 1, 1, 0.4]
+state s = ["on": false, "x": 0, "y": 0, "w": 600, "text": "", "tw": 0, "dim": false, "canDelete": false, "canForward": false]
+
+ZStack(alignment: .topLeading) {
+    if s.on {
+        let cw = min(s.w - 2 * (12 + 40 + 10), s.tw + 20)
+        ZStack(alignment: .topLeading) {
+            ZStack(alignment: .center) {
+                Image("icon.selectionDelete")
+            }.frame(width: 40, height: 40)
+                .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                .opacity(s.canDelete ? 1 : 0.3).disabled(!s.canDelete).pressScale(1.03).cursor("pointingHand")
+                .margin(leading: 12, top: 12).onTap { if s.canDelete { emit("selection", "delete") } }
+                .accessibility(l10n("Message.ActionsPanel.Delete"), role: "button").id("delete")
+            ZStack(alignment: .center) {
+                Text(s.text).font(size: 14, weight: .medium).color(s.dim ? "grayText" : "text").lineLimit(1)
+            }.frame(width: cw, height: 40)
+                .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                .margin(leading: floor((s.w - cw) / 2), top: 12).accessibility(s.text, role: "staticText").id("count")
+            ZStack(alignment: .center) {
+                Image("icon.selectionForward")
+            }.frame(width: 40, height: 40)
+                .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                .opacity(s.canForward ? 1 : 0.3).disabled(!s.canForward).pressScale(1.03).cursor("pointingHand")
+                .margin(leading: s.w - 12 - 40, top: 12).onTap { if s.canForward { emit("selection", "forward") } }
+                .accessibility(l10n("Message.ActionsPanel.Forward"), role: "button").id("forward")
+        }.frame(width: s.w, height: 64).margin(leading: s.x, top: s.y)
+    }
+}.frame(width: w, height: h)

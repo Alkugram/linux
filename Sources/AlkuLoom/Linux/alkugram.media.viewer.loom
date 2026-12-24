@@ -1,0 +1,94 @@
+// The media viewer's picture, as Telegram for macOS's GalleryViewer draws it (packages/GalleryUI): the window dimmed
+// black at 0.9, the photo or video fitted into the window less the 95 points the controls take at the bottom and
+// centred there, zoomed and moved by the host; the left and right arrow columns (gallery.navigation.loom: 60 points
+// wide, the arrow in the middle of the window's height, the Icon_GalleryPrev/Next arrow shown while the pointer is within 80 points of that edge, fading over 0.25 s);
+// a click on the dimmed area closes the viewer. The host draws the bottom bar (gallery.controls.loom) and the video
+// panel (gallery.video.loom) over this view.
+// State `v`: open, img (the picture's image name), x, y, iw, ih (its frame), video (the playing video's Media slot,
+// "" for none), loading, prev, next (whether there are neighbours), menu (the More menu: x, y, items [{id, title}]),
+// full (full screen: black, the video alone), toast (the save notice: text with a markdown link to the folder). Emits viewer(kind, …).
+
+meta background = "clear"
+
+state w = 800
+state h = 600
+state v = ["open": false]
+state edge = ""
+
+ZStack(alignment: .topLeading) {
+    if v.open {
+        Rect().background("#000000").opacity(v.full ? 1 : 0.9).frame(width: w, height: h)
+            .onTap { emit("viewer", "dismiss") }
+            .onScroll { emit("viewer", "scroll", dx, dy, x, y) }
+            .id("viewer.backdrop")
+
+        ZStack(alignment: .topLeading) {
+            if v.img != "" {
+                Image(v.img).contentMode("stretch").frame(width: v.iw, height: v.ih)
+            }
+            if v.video != "" {
+                Media(v.video).frame(width: v.iw, height: v.ih)
+            }
+        }.frame(width: v.iw, height: v.ih).offset(x: v.x, y: v.y)
+            .onDoubleTap { emit("viewer", "double", x, y) }
+            .onScroll { emit("viewer", "scroll", dx, dy, x + v.x, y + v.y) }
+            .onDrag { emit("viewer", "pan", dx, dy, ended) }
+            .id("viewer.picture")
+
+        if v.loading {
+            ZStack {
+                InfiniteProgress(nil, lineWidth: 2, inset: 8).color("#ffffff").frame(width: 40, height: 40)
+            }.frame(width: 40, height: 40).background("#000000", opacity: 0.6).cornerRadius(20)
+                .margin(leading: floor(v.x + (v.iw - 40) / 2), top: floor(v.y + (v.ih - 40) / 2))
+                .id("viewer.loading")
+        }
+
+        if v.prev {
+            ZStack(alignment: .leading) {
+                ZStack {
+                    Image("icon.galleryPrev").opacity(edge == "prev" ? 1 : 0).offset(y: 75)
+                        .animation(duration: 0.25, curve: "cubic-bezier(0.25, 0.1, 0.25, 1)")
+                }.frame(width: 60).fillHeight()
+            }.frame(width: 80, height: max(0, h - 150))
+                .onHover { edge = hovering ? "prev" : (edge == "prev" ? "" : edge) }
+                .onTap { emit("viewer", "prev") }
+                .accessibility(l10n("VoiceOver.Common.Previous"), role: "button")
+                .id("viewer.prev")
+        }
+        if v.next {
+            ZStack(alignment: .trailing) {
+                ZStack {
+                    Image("icon.galleryNext").opacity(edge == "next" ? 1 : 0).offset(y: 75)
+                        .animation(duration: 0.25, curve: "cubic-bezier(0.25, 0.1, 0.25, 1)")
+                }.frame(width: 60).fillHeight()
+            }.frame(width: 80, height: max(0, h - 150)).margin(leading: w - 80)
+                .onHover { edge = hovering ? "next" : (edge == "next" ? "" : edge) }
+                .onTap { emit("viewer", "next") }
+                .accessibility(l10n("VoiceOver.Common.Next"), role: "button")
+                .id("viewer.next")
+        }
+
+        if v.menu {
+            Rect().frame(width: w, height: h).onTap { emit("viewer", "menuClose") }.id("viewer.menuShade")
+            VStack(spacing: 0, alignment: .leading) {
+                for item in v.menu.items key item.id {
+                    Text(item.title).font(size: 13).color("#ffffff").lineLimit(1)
+                        .padding(h: 12).frame(height: 28).fillWidth()
+                        .hoverColor("#ffffff", opacity: 0.15).cornerRadius(5)
+                        .onTap { emit("viewer", "menu", item.id) }
+                        .id("viewer.menu." + item.id)
+                }
+            }.padding(5).frame(width: 220).background("#2b2b2b").cornerRadius(8).border("#ffffff1a", 1)
+                .margin(leading: v.menu.x, top: v.menu.y)
+                .transition(.fade).id("viewer.menu")
+        }
+
+        if v.toast {
+            Text(v.toast.text).markdown("links").font(size: 13).color("#ffffff").textAlign(.center)
+                .padding(h: 16, v: 10).background("#000000", opacity: 0.8).cornerRadius(10)
+                .onLink { emit("viewer", "toastLink") }
+                .alignSelf(.top).margin(top: 30)
+                .transition(.fade).id("viewer.toast")
+        }
+    }
+}.frame(width: w, height: h)

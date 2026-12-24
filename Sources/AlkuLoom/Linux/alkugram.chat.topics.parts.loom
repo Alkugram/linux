@@ -1,0 +1,57 @@
+import chatPane
+
+// A topic's badge and the tabs of an open forum: the Mac's HeaderMonoforum (chat.header.part.search.loom) and
+// ChatHeaderMonoforumLoom.unreadBadge / pinnedBadge.
+
+// How many are unread, in the accent (grey while muted), else the pin and the lock; a ring of the background round it.
+component TopicBadge(t) {
+    if t.badge != "" {
+        ZStack {
+            Rect().frame(width: t.bw, height: 19).cornerRadius(9.5).fill("card")
+            Rect().frame(width: t.bw - 2, height: 17).cornerRadius(8.5).fill(t.muted ? "grayIcon" : "accentIcon")
+            Text(t.badge).font(size: 12, weight: .medium).color(t.muted ? t.ink : "accentText").lineLimit(1)
+        }.frame(width: t.bw, height: 19).accessibility(role: "none")
+    } else if t.pin || t.lock {
+        let bw = t.pin && t.lock ? 35 : 21
+        ZStack {
+            Rect().frame(width: bw, height: 18).cornerRadius(9).fill("card")
+            Rect().frame(width: bw - 2, height: 16).cornerRadius(8).fill("chatBadgeMuted")
+            HStack(alignment: .center, spacing: 1) {
+                if t.pin { Image("icon.topicPin") }
+                if t.lock { Image("icon.topicLock") }
+            }
+        }.frame(width: bw, height: 18).accessibility(role: "none")
+    }
+}
+
+component TopicTab(t) {
+    ZStack(alignment: .topLeading) {
+        HStack(alignment: .center, spacing: 0) {
+            if t.media != "" { Media(t.media).frame(width: 18, height: 18).margin(trailing: 5).disabled(true).accessibility(role: "none") }
+            Text(t.title).font(size: 14).color(t.selected ? "accent" : "text").lineLimit(1)
+            if t.badge != "" || t.pin || t.lock { ZStack { TopicBadge(t: t) }.margin(leading: 5).offset(y: -2) }
+        }.padding(h: 10).frame(height: 38)
+        if t.selected {
+            HStack(spacing: 0) {
+                Rect().background(.accent).cornerRadius(2).fillWidth().frame(height: 6)
+                    .matchedGeometry("topics.tab").animation(duration: 0.2, curve: "easeOut").accessibility(role: "none")
+            }.padding(leading: 10, trailing: 10, top: 37)
+        }
+    }.frame(height: 40).pressOpacity(t.selected ? 1 : 0.8).cursor("pointingHand").accessibility(t.title, role: "radioButton", value: t.selected ? "1" : "0")
+        .onTap { chatPane.topic("select", t.key) }.onMenu { chatPane.topic("menu", t.key) }.id("tab:" + t.key)
+}
+
+component TopicTabs(p, width) {
+    ZStack(alignment: .topLeading) {
+        ZStack { Image("icon.topicsToggle") }.frame(width: 40, height: 40).pressScale(1.03).cursor("pointingHand")
+            .accessibility(l10n("VoiceOver.Chat.SwitchTopicsView"), role: "button").id("topics.toggle").onTap { chatPane.topic("toggle", "") }
+        ZStack(alignment: .topLeading) {
+            ScrollView(.horizontal, wheel: "horizontal", reveal: "tab:" + p.selected, justify: .center) {
+                for t in slice(p.items, 0, 1) key t.key { TopicTab(t: t) }
+                for t in slice(p.items, 1, 1 + p.movable) key t.key { TopicTab(t: t) }.onMove(hold: true) { chatPane.topic("move", from + " " + to) }
+                for t in slice(p.items, 1 + p.movable, count(p.items)) key t.key { TopicTab(t: t) }
+                Spacer().frame(width: 5, height: 40)
+            }.frame(width: max(0, width - 40), height: 40)
+        }.frame(width: max(0, width - 40), height: 40).clip().margin(leading: 40)
+    }.frame(width: width, height: 40)
+}

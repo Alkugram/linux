@@ -1,0 +1,11 @@
+--- a/Loom/stars.gifting.loom
++++ b/Loom/stars.gifting.loom
+@@ -174,6 +174,8 @@
+ FillScreen(bottom: 10) {
+     VStack(spacing: 0) {
+         if catalog.ready && !catalog.rejectsAll {
++            // AlkuGram for Linux: the page starts under the header here, so the photo's overhang needs room.
++            Spacer().frame(height: 30)
+             ZStack(alignment: .top) {
+                 Media("gifting:scene").frame(height: 70).fillWidth().accessibility(role: "none")
+                 GiftPortrait(name: catalog.avatar, size: 100).offset(y: -30).aboveNatives().id("hero-avatar")

@@ -1,0 +1,29 @@
+// AlkuGram for Linux: a context menu as Telegram for macOS's ContextMenu draws one (the compose button's New
+// Story / New Group / New Secret Chat / New Channel), for a host without native menus: a rounded panel at
+// (x, y) with 28-point rows of 13-point text, over a clear layer that closes it when clicked elsewhere.
+//
+// Emits: pick(id), close().
+meta background = "clear"
+
+state x = 0
+state y = 0
+state width = 200
+state items = []
+state hovered = ""
+
+ZStack(alignment: .topLeading) {
+    Rect().fill("#00000001").fillWidth().fillHeight().onTap { emit("close") }.accessibility(role: "none")
+    VStack(spacing: 0) {
+        for item in items key item.id {
+            HStack(spacing: 0) {
+                Text(item.title).font(size: 13).color(hovered == item.id ? "accentText" : "text").lineLimit(1)
+                Spacer()
+            }.padding(h: 10).frame(height: 28).fillWidth()
+                .background(hovered == item.id ? "accent" : "#00000000").cornerRadius(6)
+                .onHover { if hovering { hovered = item.id } else if hovered == item.id { hovered = "" } }
+                .pressOpacity(1).onTap { emit("pick", item.id) }.accessibility(item.title, role: "menuItem").id("menu." + item.id)
+        }
+    }.padding(h: 5, v: 5).frame(width: width).background(.background).cornerRadius(10)
+        .border(.separator, 1).shadow(radius: 12, color: "black", y: 4, opacity: 0.18)
+        .margin(leading: x, top: y).id("menu")
+}.fillWidth().fillHeight()

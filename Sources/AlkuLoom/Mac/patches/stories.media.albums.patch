@@ -1,0 +1,17 @@
+--- a/Loom/stories.media.albums.loom	2026-12-22 18:47:49
++++ b/Loom/stories.media.albums.loom	2026-12-22 18:51:01
+@@ -55,10 +55,10 @@
+                 Rect().background(fill).cornerRadius(999).fillWidth().fillHeight().transition(.bounce).id("selection." + chip.id)
+             }
+             if chip.kind == "add" {
+-                Text {
+-                    Span("🤡").emoji("lottie:menu_add:still")
+-                    Span("  " + l10n("StoryMedia.Album.Add"))
+-                }.font(size: 14, weight: .medium).color(ink).lineLimit(1).padding(h: 10, v: 5).offset(y: -1)
++                HStack(spacing: 5) {
++                    Image("icon.menu.menu_add").frame(width: 18, height: 18)
++                    Text(l10n("StoryMedia.Album.Add")).font(size: 14, weight: .medium).color(ink).lineLimit(1)
++                }.pixelCenter().padding(h: 10, v: 5)
+             } else {
+                 Text(chipTitle(chip)).font(size: 14, weight: .medium).color(ink).lineLimit(1).padding(h: 10, v: 5)
+             }

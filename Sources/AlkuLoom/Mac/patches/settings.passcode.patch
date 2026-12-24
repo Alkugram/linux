@@ -1,0 +1,62 @@
+--- a/Loom/settings.passcode.loom
++++ b/Loom/settings.passcode.loom
+@@ -10,6 +10,7 @@
+ 
+ state mode = "install"
+ state interactive = false
++state encrypted = false
+ state bar = ["hidden": true]
+ state currentLength = 0
+ state codeLength = 0
+@@ -22,6 +23,7 @@
+ state newError = ""
+ state repeatError = ""
+ state busy = false
++state shown = ""
+ state editedDuringRequest = false
+ state resetReason = ""
+ 
+@@ -32,8 +34,10 @@
+ func tint(l) = l == 1 ? "red" : (l == 2 ? color(light: "#FF9500", dark: "#FF9F0A") : (l == 3 ? "green" : "secondary"))
+ func strengthTitle(l) = l == 1 ? l10n("Passcode.StrengthEstimate.Weak") : (l == 2 ? l10n("Passcode.StrengthEstimate.Normal") : (l == 3 ? l10n("Passcode.StrengthEstimate.Strong") : ""))
+ 
+-on appear() { bar = ["hidden": !interactive] }
++on reveal(id) { shown = shown == id ? "" : id }
+ 
++on appear() { shown = ""; bar = ["hidden": !interactive] }
++
+ on input(id, length) {
+     if id == "current" { currentLength = length }
+     if id == "again" { againLength = length }
+@@ -181,11 +185,11 @@
+ }
+ 
+ component NewPasscodeInput() {
+-    SecretInputRow(secret: "passcode.new", id: "new", length: codeLength, placeholder: l10n("PasscodeController.EnterPasscode.Placeholder"), limit: 255, counter: true)
++    SecretInputRow(secret: "passcode.new", id: "new", length: codeLength, placeholder: l10n("PasscodeController.EnterPasscode.Placeholder"), limit: 255, counter: true, revealed: shown == "new")
+ }
+ 
+ component RepeatPasscodeInput() {
+-    SecretInputRow(secret: "passcode.again", id: "again", length: againLength, placeholder: l10n("PasscodeController.ReEnterPasscode.Placeholder"), limit: 255, counter: true)
++    SecretInputRow(secret: "passcode.again", id: "again", length: againLength, placeholder: l10n("PasscodeController.ReEnterPasscode.Placeholder"), limit: 255, counter: true, revealed: shown == "again")
+ }
+ 
+ component PasscodeForm() {
+@@ -193,7 +197,7 @@
+     if mode != "install" {
+         Header(text: l10n("PasscodeController.Header.Current"))
+         Card {
+-            SecretInputRow(secret: "passcode.current", id: "current", length: currentLength, placeholder: l10n("PasscodeController.Current.Placeholder"), limit: 255, counter: true)
++            SecretInputRow(secret: "passcode.current", id: "current", length: currentLength, placeholder: l10n("PasscodeController.Current.Placeholder"), limit: 255, counter: true, revealed: shown == "current")
+         }
+         if currentError != "" { InputError(text: currentError) }
+     }
+@@ -218,7 +222,7 @@
+         if mode == "disable" && walletProtectionEnabled {
+             Footer(text: l10n("PasscodeController.WalletDisableWarning"), bold: false)
+         }
+-        Footer(text: l10n("PasscodeController.Text"), bold: false)
++        Footer(text: l10n(encrypted ? "AlkuGram.Passcode.TextEncrypted" : "AlkuGram.Passcode.Text"), bold: false)
+     }
+     SectionGap()
+ }

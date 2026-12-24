@@ -1,0 +1,85 @@
+--- a/Loom/prelude.loom
++++ b/Loom/prelude.loom
+@@ -103,19 +103,52 @@
+     VStack(spacing: 4, alignment: .leading) { Text(title).font(.row).color(.text).lineLimit(2); Text(subtitle).font(.body).color(.secondary).lineLimit(2) }
+ }
+ component SegmentRow(title, subtitle, titles, selected, id, enabled = true) {
++    // Linux: Loom's segments here are as wide as their texts and do not fit the Mac's 68 points each.
+     ViewThatFits {
+         HStack(spacing: 16) {
+             SegmentText(title: title, subtitle: subtitle).frame(minWidth: 180).fillWidth()
+-            Segments(titles: titles, selected: selected, compact: true).frame(width: count(titles) * 68 + 6).disabled(!enabled).onChange { emit("select", id, newValue) }
++            SegmentTiles(titles: titles, selected: selected, id: id, enabled: enabled)
+         }.pixelCenter()
+         VStack(spacing: 12, alignment: .trailing) {
+             SegmentText(title: title, subtitle: subtitle).fillWidth()
+-            Segments(titles: titles, selected: selected, compact: true).frame(width: count(titles) * 68 + 6).disabled(!enabled).onChange { emit("select", id, newValue) }
++            SegmentTiles(titles: titles, selected: selected, id: id, enabled: enabled)
+         }
+     }.padding(leading: 14, top: 12, bottom: 11, trailing: 14).fillWidth().id(id)
+ }
++component SegmentTiles(titles, selected, id, enabled) {
++    HStack(spacing: 0) {
++        for text, i in titles key text {
++            ZStack {
++                if i == selected { Rect().fill("secondary@0.22").cornerRadius(12).frame(width: 74, height: 24) }
++                Text(text).font(size: 12, weight: "medium").color("text").lineLimit(1)
++            }.frame(width: 74, height: 24).onTap { if enabled && i != selected { emit("select", id, i) } }
++                .id(id + "." + i).accessibility(text, role: "button")
++        }
++    }.padding(3).border("border", 1).cornerRadius(15).opacity(enabled ? 1 : 0.5)
++}
+ component StepSliderRow(value, steps, id, markers = []) {
+-    StepSlider(value: value, steps: steps, markers: markers).padding(h: rowInset, v: 12).fillWidth().onChange { emit("select", id, newValue) }
++    // Linux: Loom has no native step slider here and draws its bar over the padding, without the steps' names.
++    let last = count(steps) - 1
++    VStack(spacing: 4) {
++        if any(steps, step => (step.label ?? step) != "") {
++            HStack(spacing: 0) {
++                for step, i in steps {
++                    if i > 0 { Spacer() }
++                    Text(step.label ?? step).font(size: 11).color(i == value ? "text" : "secondary").lineLimit(1)
++                }
++            }.fillWidth()
++        }
++        ZStack {
++            HStack(spacing: 0) {
++                for step, i in steps {
++                    if i > 0 { Spacer() }
++                    Circle().fill(i <= value ? "accent" : "separator").frame(width: 6, height: 6)
++                }
++            }.padding(h: 7).fillWidth()
++            Slider(value, min: 0, max: last, lineWidth: 3, step: 1).tint(.accent).background(.clear).borderColor(.separator).foreground("white").frame(height: 20).fillWidth()
++                .onChange { if round(newValue) != value { emit("select", id, round(newValue)) } }.accessibility(steps[value].label ?? steps[value] ?? "", value: steps[value].label ?? steps[value] ?? "")
++        }.fillWidth()
++    }.padding(h: rowInset, v: 12).fillWidth()
+ }
+ component PreciseSliderRow(value, id, markers = [], showValue = "", valueDetail = "", editable = false, label = "") {
+     let header = showValue != "" || count(markers) > 0
+@@ -173,16 +206,22 @@
+         }
+     }.padding(leading: 14, top: 12, bottom: 11, trailing: 14).fillWidth()
+ }
+-component SecretInputRow(secret, id, length = 0, placeholder = "", limit = 0, counter = false) {
++component SecretInputRow(secret, id, length = 0, placeholder = "", limit = 0, counter = false, revealed = nil) {
+     ZStack(alignment: .bottomTrailing) {
+         HStack(spacing: 0) {
+-            TextField(placeholder).secure(true).secretField(secret).limit(counter ? 0 : limit).id(id).fillWidth().onChange { emit("input", id, newValue.length) }.onTap { emit("submit", id) }
+-        }.padding(trailing: counter ? 20 : 0).fillWidth()
++            TextField(placeholder).secure(revealed != true).secretField(secret).limit(counter ? 0 : limit).id(id).fillWidth().onChange { emit("input", id, newValue.length) }.onTap { emit("submit", id) }
++        }.padding(trailing: revealed != nil ? 44 : counter ? 20 : 0).fillWidth()
+         if counter {
+             if length >= floor(limit / 3) * 2 && length != limit {
+-                Text(str(limit - length)).font(size: 11).color(length > limit ? "red" : "secondary").padding(trailing: 2)
++                Text(str(limit - length)).font(size: 11).color(length > limit ? "red" : "secondary").padding(trailing: revealed != nil ? 26 : 2)
+             }
+         }
++        if revealed != nil {
++            ImageButton(image: revealed ? "icon.authEyeOn" : "icon.authEyeOff", width: 24, height: 24, scale: 1.03, animated: false)
++                .margin(trailing: -4).id(id + ".reveal")
++                .accessibility(l10n(revealed ? "VoiceOver.Common.Hide" : "VoiceOver.Common.Show"))
++                .takesFocus(false).onTap { emit("reveal", id) }
++        }
+     }.padding(leading: 14, top: 12, bottom: 11, trailing: 14).fillWidth()
+ }
+ component ProfileIdentityField(text, id, placeholder) {

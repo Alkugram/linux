@@ -1,0 +1,109 @@
+--- a/Loom/storage.usage.loom
++++ b/Loom/storage.usage.loom
+@@ -10,8 +10,13 @@
+ import format
+ import navigate
+ import storageUsageScreen
++import storageUsage
++import alkuStorage
+ 
+ state data = ["ready": false, "headerAppearance": 0, "peer": "", "avatar": "", "title": "", "cleared": false, "hasStats": false, "total": 0, "allTotal": 0, "device": 0, "categories": [], "limit": 0, "keep": ["privateChats": 2147483647, "groups": 2147483647, "channels": 2147483647, "stories": 2147483647], "exceptions": ["privateChats": 0, "groups": 0, "channels": 0, "stories": 0], "segments": false, "editing": false, "selecting": false, "selectedBytes": -1, "hasMessages": false, "hasPeers": false] from storageUsageScreen.state()
++state chats = ["ready": false, "editing": false, "peers": []] from storageUsage.chats()
++state media = ["tabs": [], "tab": "", "selected": -1, "count": 0] from alkuStorage.media()
++state menuPeer = ""
+ state viewport = 0
+ state width = 0
+ state menuCategory = ""
+@@ -64,6 +69,34 @@
+ on change(name) {
+     if name == "data" { bar = ["title": data.editing ? "Navigation.Done" : "Navigation.Edit", "enabled": true] }
+ }
++func tabTitle(id) = id == "media" ? l10n("StorageUsage.Segment.Media") : id == "files" ? l10n("StorageUsage.Segment.Files") : id == "music" ? l10n("StorageUsage.Segment.Music") : id == "voice" ? l10n("StorageUsage.Segment.Voice") : l10n("StorageUsage.Segment.Chats")
++// storage.medialist's rows and tiles, all of them: the page scrolls, not the list.
++func listHeight(w) {
++    let columns = max(1, min(4, floor(w / 92)))
++    return media.tab == "media" ? ceil(media.count / columns) * (ceil(w / columns) + 1) : media.count * 42
++}
++on open(id) { if chats.editing { storageUsage.toggle(id) } else { storageUsage.open(id) } }
++on pick(id) { storageUsage.toggle(id) }
++on menu(id) {
++    menuPeer = id
++    ui.menu("rowMenu", [
++        ["id": "select", "title": l10n("StorageUsage.Message.Context.Select"), "icon": "menu_select_messages"],
++        ["separator": true],
++        ["id": "clear", "title": l10n("StorageUsage.Message.Context.Clear"), "icon": "menu_delete", "destructive": true]
++    ])
++}
++on rowMenu(action) {
++    if action == "select" {
++        storageUsage.toggle(menuPeer)
++    } else if action == "clear" {
++        ui.confirm("clearChatConfirmed", nil, l10n("StorageUsage.Clear.Confirm.Info"), l10n("StorageUsage.Clear.Confirm.OK.All"))
++    }
++}
++on clearChatConfirmed() {
++    let p = first(chats.peers, x => x.id == menuPeer)
++    storageUsage.clear(menuPeer)
++    if p != nil && p.bytes > 0 { ui.toast(clearedText(p.bytes)) }
++}
+ on done() { storageUsageScreen.setEditing(!data.editing) }
+ on key(name) {
+     if name == "return" {
+@@ -132,6 +165,13 @@
+     if seconds == -1 { storageUsageScreen.exceptions(menuCategory) } else { storageUsageScreen.keepMedia(menuCategory, seconds) }
+ }
+ 
++component UsageBar(progress, width) {
++    ZStack(alignment: .leading) {
++        Rect().background(color("accent", 0.2)).cornerRadius(2).frame(width: width, height: 4)
++        Rect().background(color("accent", 0.8)).cornerRadius(2).frame(width: width * progress, height: 4)
++    }.frame(width: width, height: 4).accessibility(role: "none")
++}
++
+ component UsageHeader(header, text, progress, width) {
+     VStack(spacing: 0, alignment: .center) {
+         Text(header).font(size: 15, weight: .medium).color(.text).textAlign(.center).padding(top: 10)
+@@ -139,7 +179,7 @@
+         if progress > 0 {
+             let barWidth = max(0, min(260, storageUsageScreen.textWidth(text, max(0, width - 60)) - 40))
+             VStack(spacing: 0, alignment: .center) {
+-                Media("storageUsage:progress").value(progress).frame(width: barWidth, height: 4).accessibility(role: "none")
++                UsageBar(progress: progress, width: barWidth)
+             }.pixelCenter("round").fillWidth().margin(top: 5, bottom: 1)
+         }
+     }.pixelCenter().padding(h: 30).fillWidth().accessibility(header, value: text)
+@@ -152,8 +192,7 @@
+         Text(spans: layout.subtitle).font(.body).color(.listGray).textAlign(.center).padding(top: 5).accessibility(role: "none")
+         if progress > 0 {
+             let barWidth = max(0, min(260, layout.subtitleWidth - 40))
+-            Media("storageUsage:progress").value(progress).frame(width: barWidth, height: 4)
+-                .margin(top: 5, bottom: 1).accessibility(role: "none")
++            UsageBar(progress: progress, width: barWidth).margin(top: 5, bottom: 1)
+         }
+     }.pixelCenter("round").padding(h: 30).fillWidth().accessibility(header, role: "group", value: layout.spokenSubtitle)
+ }
+@@ -268,7 +307,23 @@
+                     }
+                 }
+                 if data.segments {
+-                    Media("storageUsage:segments").frame(height: max(1, viewport - 64)).fillWidth().accessibility(l10n("VoiceOver.StorageUsage.ChatsAndMedia")).id("segments")
++                    SettingsColumn {
++                        SectionGap()
++                        Segments(titles: map(media.tabs, id => ["id": id, "title": tabTitle(id)]), selected: media.selected, overlapping: true)
++                            .alignSelf(.center).onChange { alkuStorage.openTab(newValue) }.id("tabs")
++                        SectionGap().frame(height: 10)
++                        if media.tab != "peers" {
++                            Media("storageUsage:list:" + media.tab).frame(height: listHeight(min(width, 640) - 40)).fillWidth().margin(h: 20).cornerRadius(20).clip().id("list." + media.tab)
++                        } else {
++                        Card(trailing: 0) {
++                            for p, i in chats.peers key p.id {
++                                PeerRow(id: p.id, avatar: p.avatar, title: p.title ?? l10n("Peer.SavedMessages"), value: p.size, height: 42, photo: 30, select: chats.editing ? "left" : "", picked: p.picked, passLeft: true)
++                                if i < count(chats.peers) - 1 { RowSeparator(inset: chats.editing ? 74 : 40) }
++                            }
++                        }
++                        }
++                        SectionGap().frame(height: data.selecting ? 70 : 20)
++                    }
+                 } else {
+                     SectionGap()
+                 }

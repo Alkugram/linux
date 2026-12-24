@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.alkugram.AlkuGram</id>
+  <name>AlkuGram</name>
+  <summary>Telegram client that looks like AlkuGram for macOS</summary>
+  <summary xml:lang="ru">Клиент Telegram в облике AlkuGram для macOS</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <developer id="org.alkugram">
+    <name>AlkuGram</name>
+  </developer>
+  <description>
+    <p>
+      AlkuGram is an unofficial Telegram client. Its chats, folders, profiles, media viewer and settings are drawn
+      from the interface documents of AlkuGram for macOS, and TDLib handles the network and storage.
+    </p>
+    <p>This is an early version. It needs your own API credentials from my.telegram.org.</p>
+  </description>
+  <launchable type="desktop-id">org.alkugram.AlkuGram.desktop</launchable>
+  <icon type="stock">org.alkugram.AlkuGram</icon>
+  <provides>
+    <binary>alkugram</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>InstantMessaging</category>
+    <category>Chat</category>
+  </categories>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="social-contacts">intense</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="@VERSION@" date="@DATE@" type="development"/>
+  </releases>
+</component>

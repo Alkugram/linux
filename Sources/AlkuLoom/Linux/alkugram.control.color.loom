@@ -1,0 +1,25 @@
+// The native ColorPicker of the Mac's pages: saturation and brightness in the square, the hue in the bar under it.
+state w = 300
+state h = 122
+state hue = 0
+state sat = 1
+state bri = 1
+
+func box() = h - 22
+
+on square(x, y) {
+    sat = max(0, min(1, x / w))
+    bri = 1 - max(0, min(1, y / box()))
+    emit("changed", hue, sat, bri)
+}
+on bar(x) {
+    hue = max(0, min(1, x / w))
+    emit("changed", hue, sat, bri)
+}
+
+ZStack(alignment: .topLeading) {
+    Image("colorPicker:square:\(round(hue * 360))").contentMode("stretch").frame(width: w, height: box()).cornerRadius(6).clip().onPress { if pressed { emit("square", x, y) } }.onDrag { emit("square", x, y) }.id("square")
+    Circle().background("#00000000").border(.white, width: 2).frame(width: 14, height: 14).shadow(color: "#00000060", radius: 2).offset(x: sat * w - 7, y: (1 - bri) * box() - 7)
+    Image("colorPicker:hue").contentMode("stretch").frame(width: w, height: 12).cornerRadius(6).clip().offset(x: 0, y: h - 14).onPress { if pressed { emit("bar", x) } }.onDrag { emit("bar", x) }.id("hue")
+    Circle().background(.white).frame(width: 16, height: 16).shadow(color: "#00000060", radius: 2).offset(x: max(0, min(w - 16, hue * w - 8)), y: h - 16)
+}.frame(width: w, height: h)

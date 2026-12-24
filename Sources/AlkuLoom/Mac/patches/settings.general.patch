@@ -1,0 +1,91 @@
+--- a/Loom/settings.general.loom
++++ b/Loom/settings.general.loom
+@@ -6,7 +6,7 @@
+ 
+ import generalSettings
+ 
+-state data = ["ready": false, "liteMode": false, "spellWhileTyping": false, "spellGrammar": false, "spellAuto": false, "emojiReplacements": false, "predictEmoji": true, "bigEmoji": false, "showAssistant": false, "contactsTab": false, "callsTab": false, "statusBar": false, "previewChats": false, "rtf": false, "largePhotos": false, "forceTouch": nil, "sending": "enter", "profileId": false, "plugins": false, "loomDeveloper": false] from generalSettings.state()
++state data = ["ready": false, "liteMode": false, "spellWhileTyping": false, "spellGrammar": false, "spellAuto": false, "emojiReplacements": false, "predictEmoji": true, "bigEmoji": false, "showAssistant": false, "contactsTab": false, "callsTab": false, "statusBar": false, "previewChats": false, "rtf": false, "largePhotos": false, "forceTouch": nil, "sending": "enter", "profileId": false, "plugins": false, "loomDeveloper": false, "trayInfo": "AlkuGram.Linux.Tray.Off", "autostart": nil, "startHidden": false] from generalSettings.state()
+ 
+ let forceTouchActions = ["edit": 0, "reply": 1, "forward": 2, "react": 4]
+ 
+@@ -37,14 +37,16 @@
+             }.onTap { generalSettings.open("liteMode") }
+         }
+         SectionGap().frame(height: 16)
++        // Linux: the desktop's dictionaries; there is no grammar checker.
+         TableHeader(text: l10n("GeneralSettings.Spelling.Title"))
+-        Card {
+-            SwitchRow(title: l10n("GeneralSettings.Spelling.CheckWhileTyping"), on: data.spellWhileTyping, id: "spellWhileTyping")
+-            RowSeparator()
+-            SwitchRow(title: l10n("GeneralSettings.Spelling.CheckGrammarSpelling"), on: data.spellGrammar, id: "spellGrammar")
+-            RowSeparator()
+-            SwitchRow(title: l10n("GeneralSettings.Spelling.CheckSpellingAutomatically"), on: data.spellAuto, id: "spellAuto")
++        if count(data.spelling) > 0 {
++            Card {
++                SwitchRow(title: l10n("GeneralSettings.Spelling.CheckWhileTyping"), on: data.spellWhileTyping, id: "spellWhileTyping")
++                RowSeparator()
++                SwitchRow(title: l10n("GeneralSettings.Spelling.CheckSpellingAutomatically"), on: data.spellAuto, id: "spellAuto")
++            }
+         }
++        TableFooter(text: count(data.spelling) > 0 ? l10n("AlkuGram.Spelling.Languages", join(data.spelling, ", ")) : l10n("AlkuGram.Spelling.NoDictionary"))
+         SectionGap().frame(height: 16)
+         TableHeader(text: l10n("GeneralSettings.Emoji"))
+         Card {
+@@ -64,31 +66,38 @@
+                 RowSeparator()
+             }
+             SwitchRow(title: l10n("GeneralSettings.ShowCallsTab"), on: data.callsTab, id: "callsTab")
+-            RowSeparator()
+-            SwitchRow(title: l10n("GeneralSettings.StatusBarItem"), on: data.statusBar, id: "statusBar")
+-            RowSeparator()
+-            SwitchRow(title: l10n("GeneralSettings.PreviewChats.Text"), on: data.previewChats, id: "previewChats")
+         }
+-        TableFooter(text: l10n("GeneralSettings.PreviewChats.Info"))
+         SectionGap().frame(height: 16)
++        TableHeader(text: l10n("AlkuGram.Linux.System"))
++        Card {
++            SwitchRow(title: l10n("AlkuGram.Linux.Tray"), on: data.statusBar, id: "statusBar")
++            if data.autostart != nil {
++                RowSeparator()
++                SwitchRow(title: l10n("AlkuGram.Linux.Autostart"), on: data.autostart, id: "autostart")
++                if data.autostart {
++                    RowSeparator()
++                    SwitchRow(title: l10n("AlkuGram.Linux.StartHidden"), on: data.startHidden, id: "startHidden")
++                }
++            }
++        }
++        TableFooter(text: l10n(data.trayInfo))
++        SectionGap().frame(height: 16)
+         TableHeader(text: l10n("GeneralSettings.ShortcutsHeader"))
+         Card {
+             Row(id: "shortcuts") {
+                 RowTitle(text: l10n("GeneralSettings.Shortcuts"))
+                 Spacer()
+-                RowValue(text: "⌘ + ?").lineLimit(1).padding(leading: 16)
++                RowValue(text: "Ctrl").lineLimit(1).padding(leading: 16)
+                 RowNext()
+             }.onTap { generalSettings.open("shortcuts") }
+         }
+         SectionGap().frame(height: 16)
+         TableHeader(text: l10n("GeneralSettings.AdvancedHeader"))
+         Card {
+-            SwitchRow(title: l10n("GeneralSettings.CopyRTF"), on: data.rtf, id: "rtf")
+-            RowSeparator()
+             SwitchRow(title: l10n("GeneralSettings.SendLargePhotos"), on: data.largePhotos, id: "largePhotos")
+         }
+         SectionGap().frame(height: 16)
+-        TableHeader(text: l10n("GeneralSettings.ForceTouchHeader"))
++        TableHeader(text: l10n("AlkuGram.Linux.DoubleClick"))
+         Card {
+             CheckRow(title: l10n("GeneralSettings.ForceTouch.Reply"), id: "forceTouchReply", on: data.forceTouch == forceTouchActions.reply).onTap { generalSettings.setForceTouch("reply") }
+             RowSeparator()
+@@ -103,7 +112,7 @@
+         Card {
+             CheckRow(title: l10n("GeneralSettings.SendByEnter"), id: "sendEnter", on: data.sending == "enter").onTap { generalSettings.setSending("enter") }
+             RowSeparator()
+-            CheckRow(title: l10n("GeneralSettings.SendByCmdEnter"), id: "sendCmdEnter", on: data.sending == "cmdEnter").onTap { generalSettings.setSending("cmdEnter") }
++            CheckRow(title: l10n("AlkuGram.Linux.SendByCtrlEnter"), id: "sendCmdEnter", on: data.sending == "cmdEnter").onTap { generalSettings.setSending("cmdEnter") }
+         }
+         SectionGap().frame(height: 16)
+         TableHeader(text: l10n("GeneralSettings.CallSettings.Header"))

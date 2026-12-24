@@ -1,0 +1,16 @@
+// What a report to AlkuGram's service holds, word for word (Settings ▸ AlkuGram ▸ Statistics and Crashes).
+meta presentation = "modal"
+meta width = 460
+
+import ui
+
+state lines = []
+
+on primary() { ui.done(["ok": true]) }
+
+ScrollView {
+    // A Text for each line: in one text the monospaced font draws a mark for every line break.
+    VStack(spacing: 2, alignment: .leading) {
+        for i in range(count(lines)) key i { Text(lines[i]).font(size: 12, design: "monospaced").color("text").selectable().fillWidth() }
+    }.padding(h: 20, top: 4, bottom: 16).fillWidth().id("report.text")
+}

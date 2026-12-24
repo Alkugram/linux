@@ -1,0 +1,52 @@
+import profile
+
+// Over the profile column: Back (when a profile was opened from another one), Edit and Close, as 40-point glass circles
+// 12 from the edges, and the column's left edge. The host sets `w`, `h` and `tint` (the glass's fill).
+meta background = "clear"
+meta acceptsFocus = false
+
+state w = 380
+state h = 600
+state tint = [1, 1, 1, 0.4]
+// The profile fills the pane (one's own, in Settings): Back at the left instead of Close, no line at the left edge.
+state page = false
+state p = ["open": false, "back": false, "canEdit": false, "edit": "", "widget": nil] from profile.state()
+
+component TopButton(icon, iw, ih, name, label, x) {
+    ZStack(alignment: .center) {
+        Image(icon).frame(width: iw, height: ih)
+    }.frame(width: 40, height: 40).glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+        .margin(leading: x, top: 12).pressScale(0.9).cursor("pointingHand").accessibility(label, role: "button").id("profile." + name)
+}
+
+ZStack(alignment: .topLeading) {
+    if p.open {
+        if !page { Rect().background("separator").frame(width: 1, height: h) }
+        if p.back || page {
+            TopButton(icon: "icon.chatHeaderBack", iw: 8, ih: 14, name: "back", label: l10n("Navigation.back"), x: 12).onTap { profile.back() }
+        }
+        if p.canEdit {
+            HStack(spacing: 0) {
+                Spacer()
+                Text(p.edit).font(size: 14, weight: .medium).color("text").lineLimit(1).padding(h: 10).frame(minWidth: 40, height: 40)
+                    .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                    .pressScale(0.95).cursor("pointingHand").accessibility(p.edit, role: "button").id("profile.edit").onTap { profile.action("edit") }
+            }.frame(width: page ? w - 12 : w - 62).margin(top: 12)
+        }
+        if p.widget != nil {
+            // A bot with a widget: who it is (BotProfileWidgetTitleBar; a click opens the chat), and "…".
+            if p.widget.shown {
+                HStack(spacing: 8) {
+                    Image(p.widget.avatar).frame(width: 32, height: 32)
+                    VStack(spacing: 0, alignment: .leading) {
+                        Text(p.widget.name).font(size: 13, weight: .medium).color("text").lineLimit(1)
+                        if p.widget.username != "" { Text(p.widget.username).font(size: 12).color("grayText").lineLimit(1) }
+                    }
+                }.padding(leading: 4, trailing: 14).frame(maxWidth: w - 116 - (p.back || page ? 62 : 12), height: 40).glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                    .margin(leading: p.back || page ? 62 : 12, top: 12).cursor("pointingHand").accessibility(p.widget.name, role: "button").id("profile.widget.title").onTap { profile.action("message") }
+            }
+            TopButton(icon: "icon.chatActions", iw: 24, ih: 24, name: "widget.menu", label: p.widget.menu, x: w - 100).onTap { profile.action("widgetMenu") }
+        }
+        if !page { TopButton(icon: "icon.chatInputDismiss", iw: 24, ih: 24, name: "close", label: l10n("Navigation.Close"), x: w - 52).onTap { profile.close() } }
+    }
+}.frame(width: w, height: h)

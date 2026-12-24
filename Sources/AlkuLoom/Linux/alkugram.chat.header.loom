@@ -1,0 +1,353 @@
+import chatPane
+import ui
+import "./alkugram.chat.header.search.loom"
+import "./alkugram.chat.topics.parts.loom"
+import "./chat.header.title.parts.loom"
+
+// The chat header as Telegram for macOS draws it (chat.header.stack.loom with ChatHeaderBubblesView): a glass title
+// pill at the top left (avatar 32, title 13 medium, status 11) and a glass cluster of 40-point buttons at the right,
+// floating 12 points from the top over the history. Height 62 (40 + 12 above + 10 below).
+// The title opens the chat info panel, search opens its row in the panel stack (alkugram.chat.header.search.loom), and ⋯ opens the chat menu.
+// One panel (the pinned message, the offer of one's number, the translate bar, a search on its own) sits in its own glass
+// pill beside the title when the bar is wide enough (ChatHeaderInlineLayout), else in the glass stack under the bar with the
+// others: a forum's tabs, the video chat, the chat's own panel, the translate bar, a bot's bar. ChatHeaderPanels.swift
+// lays them out. Each is 40 or 36 high, 1-point separators. Beside a strip of topics the stack starts to its right.
+
+meta background = "clear"
+
+state w = 600
+state tint = [1, 1, 1, 0.4]
+state info = ["open": false, "title": "", "status": "", "avatar": "", "emoji": "", "ring": nil, "online": false, "pw": 200, "canSend": false, "canCall": false, "room": false,
+              "slots": [], "slotTops": [], "stackH": 0, "stackX": 12, "stackW": 0, "inline": nil, "cluster": [], "pinned": nil, "call": nil, "requests": nil, "actions": nil, "translate": nil, "live": nil, "bot": nil, "ad": nil, "back": false, "px": 12, "ty": 5, "tyAlone": 12] from chatPane.header()
+state search = ["on": false, "fieldW": 200, "lead": 34, "countW": 0, "count": "", "buttons": [], "tokens": [], "rows": [], "listH": 0, "ph": ""] from chatPane.search()
+state query = ""
+
+on focusSearch() { ui.focus("chat.search.field") }
+on setQuery(text) { query = text; chatPane.searchQuery(text) }
+on fieldText(text) { query = text }
+
+func clusterIcon(name) = name == "call" ? "icon.chatHeaderCall" : name == "voice" ? "icon.chatHeaderVoiceCall" : name == "forum" ? info.forum : name == "search" ? "icon.chatHeaderSearch" : name == "done" ? "icon.chatHeaderDone" : "icon.chatHeaderActions"
+
+component ClusterButton(icon, name) {
+    ZStack { Image(icon).frame(width: 30, height: 30) }.frame(width: 40, height: 40)
+        .pressScale(0.9).cursor("pointingHand").accessibilityLabel(name).id("cluster." + name)
+        .onTap { chatPane.button(name) }
+}
+
+// HeaderPinned: the particles bar at 22, "Pinned message" and the message's text at 32, the list (or close) icon
+// 10 from the right.
+component PinnedPanel(p, width) {
+    ZStack(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
+            for d in p.dashes key d.k {
+                Rect().background("text", opacity: d.on ? 1 : 0.2).cornerRadius(1).frame(width: 2, height: d.h).offset(y: d.y)
+                    .animation(duration: 0.4, curve: "easeInOut").accessibility(role: "none")
+            }
+        }.frame(width: 2, height: 30).clip().margin(leading: 22, top: 5)
+        // Another message slides in as the old one goes, 0.2 on easeInEaseOut (chat.header.part.panelcontent.loom PinnedContent).
+        ZStack(alignment: .topLeading) {
+            for it in p.lines key it.k {
+                let inset = it.thumb != "" ? 36 : 0
+                ZStack(alignment: .topLeading) {
+                    if it.thumb != "" {
+                        Image(it.thumb).frame(width: 30, height: 30).cornerRadius(it.round ? 15 : 2).margin(leading: 8, top: 5).accessibility(role: "none").id("pinned.thumb")
+                    }
+                    Text(it.header).font(size: 13, weight: .medium).color("text").lineLimit(1)
+                        .frame(maxWidth: max(0, width - 70 - 14 - inset)).margin(leading: 8 + inset, top: 3).id("pinned.header")
+                    Text(spans: it.text).font(size: 13).color("text").lineLimit(1)
+                        .frame(maxWidth: max(0, width - 70 - 14 - inset)).margin(leading: 8 + inset, top: 18).id("pinned.text")
+                }.frame(width: max(0, width - 70), height: 40)
+                    .offset(y: it.leaving == nil ? 0 : it.leaving ? -40 : 40).opacity(it.leaving == nil ? 1 : 0)
+                    .transition(it.leaving != nil || it.entering ? "fade|fade" : "").animation(duration: 0.2, curve: "easeInOut")
+            }
+        }.frame(width: max(0, width - 70), height: 40).clip().margin(leading: 24)
+        Image(p.icon).frame(width: 24, height: 24).margin(leading: width - 10 - 24, top: 8)
+            .pressOpacity(0.8).cursor("pointingHand").accessibilityLabel(p.header).id("pinned.list")
+            .onTap { chatPane.button("pinnedList") }
+    }.frame(width: width, height: 40).cursor("pointingHand").id("pinned.open")
+        .onTap { chatPane.button("pinned") }.onMenu { chatPane.button("pinnedMenu") }
+}
+
+// HeaderPendingRequests (chat.header.part.panels.loom): up to three waiters' avatars (30, 27 apart, the first on
+// top) 10 in, "N requests to join" centred (never over the avatars), ✕ 10 from the right; 36 high.
+// The title is centred, but starts after the avatars where there is no room (the Mac's own least start, 30 + 15 for
+// each avatar, runs under the third).
+component RequestsPanel(r, width) {
+    let tw = min(r.tw, max(0, width - 150))
+    ZStack(alignment: .topLeading) {
+        for a in r.avatars key a.k {
+            Image(a.image).frame(width: 30, height: 30).margin(leading: 10 + a.x, top: 3).accessibility(role: "none")
+        }
+        Text(r.title).font(size: 13, weight: .medium).color("text").lineLimit(1).frame(maxWidth: max(0, width - 150))
+            .margin(leading: max(round((width - tw) / 2), 21 + r.count * 27), top: 9).id("requests.title")
+        Image("icon.chatHeaderDismiss").frame(width: 24, height: 24).margin(leading: width - 10 - 24, top: 6)
+            .pressOpacity(0.8).cursor("pointingHand").accessibilityLabel(l10n("VoiceOver.Common.Close")).id("requests.dismiss")
+            .onTap { chatPane.panel("requestsDismiss") }
+    }.frame(width: width, height: 36).cursor("pointingHand").accessibilityLabel(r.title).id("requests.open")
+        .onTap { chatPane.panel("requests") }
+}
+
+// HeaderBotAd (chat.header.part.panels.loom): "Ad" with "what's this?", the title, the text and ✕ (or the picture).
+component AdPanel(a, width) {
+    ZStack(alignment: .topLeading) {
+        Text(a.ad).font(size: 13, weight: .medium).color("text").lineLimit(1).margin(leading: 20, top: 10)
+        Text(a.what).font(size: 11).color("text").lineLimit(1).padding(h: 4, v: 2).background("accent", opacity: 0.2).cornerRadius(9)
+            .pressScale(1.03).margin(leading: 20 + a.adW + 5, top: 10).cursor("pointingHand").accessibility(a.what, role: "button").id("ad.what")
+            .onTap { chatPane.panel("adMenu") }
+        Text(a.title).font(size: 13, weight: .medium).color("text").lineLimit(1).frame(maxWidth: width - 90).margin(leading: 20, top: 30)
+        Text(a.text).font(size: 13).color("text").frame(width: a.textW).margin(leading: 20, top: 50).id("ad.text")
+        if a.image != "" {
+            Image(a.image).frame(width: 40, height: 40).cornerRadius(4).margin(leading: width - 60, top: floor((a.h - 40) / 2)).accessibility(role: "none")
+        } else {
+            Image("icon.chatHeaderDismiss").frame(width: 24, height: 24).margin(leading: width - 34, top: floor((a.h - 24) / 2))
+                .pressScale(1.03).cursor("pointingHand").accessibility(l10n("VoiceOver.Common.Close"), role: "button").id("ad.dismiss")
+                .onTap { chatPane.panel("adDismiss") }
+        }
+    }.frame(width: width, height: a.h).cursor("pointingHand").accessibility(a.title, role: "button").id("ad.open")
+        .onTap { chatPane.panel("ad") }.onMenu { chatPane.panel("adMenu") }
+}
+
+// HeaderTranslate (chat.header.part.panels.loom): the glyph and "Translate to …" centred, ⋯ 10 from the right; 36 high.
+component TranslatePanel(t, width) {
+    ZStack(alignment: .topLeading) {
+        HStack(spacing: 6) {
+            Image("icon.chatHeaderTranslate")
+            Text(t.title).font(size: 13).color("text").lineLimit(1).offset(y: -1)
+                .animation(duration: 0.2, curve: "easeOut").contentTransition("textMorph")
+        }.pixelCenter("round").frame(width: width, height: 36)
+            .pressOpacity(0.8).cursor("pointingHand").accessibility(t.title, role: "button").id("translate.toggle")
+            .onTap { chatPane.panel("translate") }
+        Image("icon.chatHeaderTranslateActions").frame(width: 24, height: 24).margin(leading: width - 10 - 24, top: 6)
+            .pressScale(1.03).cursor("pointingHand").accessibility(l10n("VoiceOver.Common.Options"), role: "button").id("translate.options")
+            .onTap { chatPane.panel("translateMenu") }.onMenu { chatPane.panel("translateMenu") }
+    }.frame(width: width, height: 36)
+}
+
+// The location the user shares here: its glyph, the title and what is left, Resume and Stop at the right; 40 high.
+component LivePanel(t, width) {
+    HStack(spacing: 10) {
+        HStack(spacing: 10) {
+            Image("icon.chatAttachLocation").frame(width: 24, height: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(t.title).font(size: 13, weight: .medium).color("text").lineLimit(1)
+                Text(t.status).font(size: 12).color("secondary").lineLimit(1)
+            }.fillWidth()
+        }.frame(height: 40).fillWidth().cursor("pointingHand").accessibility(t.title, role: "button", value: t.status).id("live.open")
+            .onTap { chatPane.panel("live:open") }
+        if t.resume != nil {
+            Text(t.resume).font(size: 13, weight: .medium).color("accent").lineLimit(1).pressOpacity(0.6).cursor("pointingHand")
+                .accessibility(t.resume, role: "button").id("live.resume").onTap { chatPane.panel("live:resume") }
+        }
+        Text(t.stop).font(size: 13, weight: .medium).color(.red).lineLimit(1).pressOpacity(0.6).cursor("pointingHand")
+            .accessibility(t.stop, role: "button").id("live.stop").onTap { chatPane.panel("live:stop") }
+    }.padding(h: 14).frame(width: width, height: 40)
+}
+
+// HeaderBotManager (chat.header.part.panels.loom): the bot that manages this chat, STOP or START, and its settings.
+component BotPanel(b, width) {
+    let sx = width - 10 - 24
+    let bx = sx - 10 - b.stopW
+    let tw = max(0, (b.showStop ? bx : sx) - 66 - 10)
+    ZStack(alignment: .topLeading) {
+        Image(b.avatar).frame(width: 30, height: 30).margin(leading: 25, top: 5).accessibility(role: "none")
+        Text(b.title).font(size: 13, weight: .medium).color("text").lineLimit(1).frame(maxWidth: tw).margin(leading: 66, top: 6)
+        Text(b.status).font(size: 13).color("secondary").lineLimit(1).frame(maxWidth: tw).margin(leading: 66, top: 18)
+        if b.showStop {
+            ZStack {
+                Text(b.stop).font(size: 13, weight: .medium).color("accentText").lineLimit(1)
+            }.frame(width: b.stopW, height: 19).background("accent").cornerRadius(9.5).margin(leading: bx, top: 11)
+                .pressScale(1.03).cursor("pointingHand").accessibility(b.stop, role: "button").id("bot.toggle").onTap { chatPane.panel("botToggle") }
+        }
+        Image("icon.chatHeaderBotSettings").margin(leading: sx, top: 8)
+            .pressScale(1.03).cursor("pointingHand").accessibility(l10n("VoiceOver.Common.Settings"), role: "button").id("bot.settings")
+            .onTap { chatPane.panel("botMenu") }.onMenu { chatPane.panel("botMenu") }
+    }.frame(width: width, height: 40).accessibility(b.title, role: "button").id("bot.manage").onTap { chatPane.panel("botManage") }
+}
+
+// HeaderActions (chat.header.part.panels.loom): a stranger's chat, its buttons sharing the width, ✕ over the right end; 36
+// high.
+component ActionsPanel(a, width) {
+    let bw = floor(width / max(1, count(a.buttons)))
+    ZStack(alignment: .topLeading) {
+        for b, i in a.buttons key b.id {
+            ZStack {
+                Text(b.title).font(size: 13, weight: .medium).color(b.color).lineLimit(1).frame(maxWidth: max(0, bw - 40))
+            }.frame(width: bw, height: 36).pressOpacity(0.6).cursor("pointingHand").accessibility(b.title, role: "button")
+                .onTap { chatPane.panel("bar:" + b.id) }.margin(leading: i * bw).id("bar." + b.id)
+        }
+        Image("icon.chatHeaderDismiss").frame(width: 24, height: 24).margin(leading: width - 10 - 24, top: 6)
+            .pressOpacity(0.8).cursor("pointingHand").accessibilityLabel(l10n("VoiceOver.Common.Close")).id("bar.dismiss")
+            .onTap { chatPane.panel("bar:dismiss") }
+    }.frame(width: width, height: 36)
+}
+
+// HeaderGroupCall: "Video Chat" and the participants at 22, the speakers' avatars centred, the Join button (accent,
+// 23 high, the text plus 14) 10 from the right.
+// One that is planned shows what is left till it starts, 24 high in a gradient, in place of Join.
+component CallPanel(c, width) {
+    ZStack(alignment: .topLeading) {
+        Text(c.title).font(size: 13, weight: .medium).color("text").lineLimit(1).frame(maxWidth: max(0, width - 100)).margin(leading: 22, top: 5)
+            .id("call.title")
+        Text(c.members).font(size: 12).color("secondary").lineLimit(1).frame(maxWidth: max(0, width - 100)).margin(leading: 22, top: 20)
+            .id("call.members")
+        if c.avatarsShown {
+            for a in c.avatars key a.k {
+                Image(a.image).frame(width: 30, height: 30).margin(leading: a.x, top: 5).accessibility(role: "none")
+            }
+        }
+        if c.timer != "" {
+            ZStack {
+                Text(c.timer).font(size: 13, weight: .bold, design: .rounded).color("white").lineLimit(1)
+            }.frame(width: c.timerW, height: 24).gradient(colors: ["#ef436c", "#3252ef", "#3252ef"], stops: [0, 0.85, 1], start: [0, 0], end: [1, 1]).cornerRadius(12)
+                .margin(leading: width - c.timerW - 10, top: 8).pressScale(1.03).cursor("pointingHand").accessibility(c.timer, role: "button").id("call.timer")
+                .onTap { chatPane.button("joinCall") }
+        } else { ZStack {
+            Text(c.join).font(size: 13, weight: .medium).color("accentText").lineLimit(1)
+        }.frame(width: c.joinW, height: 23).background("accent").cornerRadius(11.5)
+            .margin(leading: width - c.joinW - 10, top: c.joinY)
+            .pressScale(1.03).cursor("pointingHand").accessibilityLabel(c.join).id("call.join")
+            .onTap { chatPane.button("joinCall") }
+        }
+    }.frame(width: width, height: 40)
+}
+
+// HeaderRestartTopic: a closed topic, for who may open it again.
+component RestartPanel(title, width) {
+    ZStack { Text(title).font(size: 13).color("text").lineLimit(1) }.frame(width: width, height: 36).pressOpacity(0.8).cursor("pointingHand")
+        .accessibility(title, role: "button").id("topic.restart").onTap { chatPane.panel("restart") }
+}
+
+// HeaderRemovePaid: who pays for each message, and the button that lets them write for nothing.
+component FeePanel(f, width) {
+    ZStack(alignment: .topLeading) {
+        ZStack { Text(f.text).font(size: 13).color("secondary").lineLimit(1) }.frame(width: width, height: 16).padding(h: 10).margin(top: 4)
+        ZStack { Text(f.remove).font(size: 13, weight: .medium).color("text").lineLimit(1) }.frame(width: width, height: 18).margin(top: 19)
+            .pressOpacity(0.8).cursor("pointingHand").accessibility(f.remove, role: "button").id("fee.remove").onTap { chatPane.panel("fee") }
+    }.frame(width: width, height: 40)
+}
+
+component SearchPanel(width) {
+    ZStack(alignment: .topLeading) {
+        // HeaderSearchRow (chat.header.part.search.loom): the field, then its buttons.
+        Rect().background("grayBackground", opacity: 0.5).cornerRadius(15).frame(width: search.fieldW, height: 30).margin(leading: 5, top: 5)
+            .accessibility(role: "none")
+        Image("icon.searchField").frame(width: 12, height: 12).margin(leading: 15, top: 14).accessibility(role: "none")
+        TextField(search.ph, text: $query).background("#00000000").onChange { chatPane.searchQuery(newValue) }
+            .frame(width: max(40, search.fieldW - search.lead - 8), height: 30).margin(leading: 5 + search.lead, top: 5).id("chat.search.field")
+        FindControls(s: search)
+    }.frame(width: width, height: 40)
+}
+
+// One panel by its name, in the stack or beside the title.
+component Panel(s, width) {
+    if s == "tabs" && info.tabs != nil { TopicTabs(p: info.tabs, width: width) }
+    else if s == "search" { SearchPanel(width: width) }
+    else if s == "groupcall" && info.call != nil { CallPanel(c: info.call, width: width) }
+    else if s == "pinned" && info.pinned != nil { PinnedPanel(p: info.pinned, width: width) }
+    else if s == "requests" && info.requests != nil { RequestsPanel(r: info.requests, width: width) }
+    else if s == "bot" && info.bot != nil { BotPanel(b: info.bot, width: width) }
+    else if s == "ad" && info.ad != nil { AdPanel(a: info.ad, width: width) }
+    else if s == "live" && info.live != nil { LivePanel(t: info.live, width: width) }
+    else if s == "translate" && info.translate != nil { TranslatePanel(t: info.translate, width: width) }
+    else if s == "actions" && info.actions != nil { ActionsPanel(a: info.actions, width: width) }
+    else if s == "restart" && info.restart != nil { RestartPanel(title: info.restart, width: width) }
+    else if s == "fee" && info.fee != nil { FeePanel(f: info.fee, width: width) }
+}
+
+func low(s) = s == "requests" || s == "actions" || s == "translate" || s == "restart"
+
+ZStack(alignment: .topLeading) {
+    if info.open {
+        let side = 12
+        let top = 12
+        let nb = count(info.cluster)
+        let done = nb == 1 && info.cluster[0] == "done"
+        let cw = nb * 40 + (nb > 1 ? 8 : 0)
+        let cx = w - side - cw
+        let pw = max(0, min(info.pw, cx - 10 - side))
+        let sw2 = info.stackW
+            if info.back {
+                // HeaderBack (chat.header.back.loom): the back chevron in its own 40-point glass circle.
+                ZStack {
+                    Image("icon.chatHeaderBack").frame(width: 8, height: 14)
+                }.frame(width: 40, height: 40)
+                    .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                    .pressScale(0.9).cursor("pointingHand").accessibilityLabel(l10n("Navigation.back"))
+                    .onTap { chatPane.panel("back") }
+                    .margin(leading: side, top: top).id("glass.back")
+            }
+            ZStack(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    if info.ring != nil {
+                        // ChatTitleAvatarContent: with stories the photo is 3 points in and the ring takes its place.
+                        ZStack(alignment: .center) {
+                            Image(info.avatar).frame(width: 26, height: 26).accessibility(role: "none")
+                            StoryRing(count: info.ring.count, unseen: info.ring.unseen, active: info.ring.active, close: info.ring.close,
+                                      live: info.ring.live, rounded: info.ring.rounded, colors: info.ring.colors, closeColors: info.ring.closeColors,
+                                      liveColors: info.ring.liveColors, seen: info.ring.seen, lineWidth: 2, seenWidth: 1, loading: false)
+                                .frame(width: 32, height: 32)
+                        }.frame(width: 32, height: 32).margin(leading: 4, top: 4).cursor("pointingHand")
+                            .accessibility(l10n("VoiceOver.Common.Story"), role: "button").id("title.story").onTap { chatPane.button("story") }
+                    } else if info.topicIcon {
+                        // A forum topic's own icon.
+                        Media(info.topicIcon).frame(width: 30, height: 30).margin(leading: 5, top: 5).disabled(true).accessibility(role: "none")
+                    } else {
+                        Image(info.avatar).frame(width: 32, height: 32).margin(leading: 4, top: 4).accessibility(role: "none")
+                    }
+                    // HeaderTitle: 4 after the lock, 2 before the marks, which start 1 lower than the title.
+                    let one = info.status == "" && !(info.act != nil && info.act.on == true)
+                    HStack(alignment: .top, spacing: 0) {
+                        if info.secret == true { Image("icon.chatListSecret").frame(width: 10, height: 12).margin(top: 2, trailing: 4).accessibility(role: "none").id("title.lock") }
+                        Text(info.title).font(size: 13, weight: .medium).color("text").lineLimit(1).id("title")
+                        if info.emoji { Media(info.emoji).frame(width: info.emojiW ?? 16, height: 16).margin(leading: 2, top: 1).disabled(true).id("title.mark") }
+                    }.frame(maxWidth: max(0, pw - 44 - 14)).margin(leading: 44, top: one ? info.tyAlone : info.ty)
+                    if info.act != nil && info.act.on == true {
+                        ZStack(alignment: .topLeading) { ChatTitleActivity(a: info.act) }
+                            .margin(leading: 44, top: info.ty + 14).id("activities")
+                    } else {
+                        Text(info.status).font(size: 11).color(info.online ? "accent" : "secondary").lineLimit(1)
+                            .frame(maxWidth: max(0, pw - 44 - 14)).margin(leading: 44, top: info.ty + 16).id("status")
+                    }
+                }.frame(width: pw, height: 40).clip()
+            }.frame(width: pw, height: 40)
+                .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                .cursor("pointingHand").onTap { chatPane.button("title") }
+                .margin(leading: info.px ?? side, top: top).id("glass.pill")
+            if info.inline != nil {
+                ZStack(alignment: .topLeading) {
+                    Panel(s: info.inline.kind, width: info.inline.w).margin(top: low(info.inline.kind) ? 2 : 0)
+                }.frame(width: info.inline.w, height: 40)
+                    .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+                    .margin(leading: info.inline.x, top: top).id("glass.pinned")
+            }
+            if count(info.slots) > 0 {
+                ZStack(alignment: .topLeading) {
+                    for s, i in info.slots key s {
+                        ZStack(alignment: .topLeading) {
+                            Panel(s: s, width: sw2)
+                        }.frame(width: sw2, height: s == "ad" ? info.ad.h : low(s) ? 36 : 40).margin(top: info.slotTops[i] ?? i * 40).id("slot." + s)
+                        if i > 0 {
+                            Rect().background("text", opacity: 0.05).frame(width: sw2, height: 1).margin(top: info.slotTops[i] ?? i * 40)
+                                .accessibility(role: "none")
+                        }
+                    }
+                }.frame(width: sw2, height: info.stackH)
+                    .glass(radius: 20, tint: tint, shadow: true, border: true)
+                    .margin(leading: info.stackX, top: 62).id("glass.panels")
+            }
+            if search.on && search.listH > 0 {
+                let inline = info.inline != nil && info.inline.kind == "search"
+                FoundList(s: search, width: inline ? info.inline.w : sw2).margin(leading: inline ? info.inline.x : info.stackX, top: (inline ? 52 : 62 + info.stackH) + 6)
+            }
+        ZStack(alignment: .topLeading) {
+            if done { Rect().background(.accent).cornerRadius(20).frame(width: 40, height: 40).accessibility(role: "none") }
+            // ChatHeaderBarModel.Button order: call, forum, panel, search, menu; 40 points each, centred
+            // (chat.header.part.bar.loom clusterIconsX).
+            HStack(spacing: 0) {
+                for name in info.cluster key name { ClusterButton(icon: clusterIcon(name), name: name) }
+            }.margin(leading: nb > 1 ? 4 : 0)
+        }.frame(width: cw, height: 40)
+            .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true)
+            .margin(leading: cx, top: top).id("glass.cluster")
+    }
+}.frame(width: w, height: 62 + (info.open ? info.stackH + search.listH : 0))

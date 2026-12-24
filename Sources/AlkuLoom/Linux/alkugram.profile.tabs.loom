@@ -1,0 +1,56 @@
+import profile
+
+// The strip over a profile's shared media (GlassTabsView, PeerMediaLoomTabsBar): the tabs in a 40-point glass capsule in
+// the middle, 12 from above and below, the chosen one on a lighter one; the search button beside it puts a field in
+// their place, as wide as the cards. `w` and `tint` are the host's.
+meta background = "clear"
+
+state w = 380
+state tint = [1, 1, 1, 0.4]
+state query = ""
+state p = ["tabs": [], "tab": "", "canSearch": false, "hasMenu": false, "searching": false, "placeholder": "", "query": "", "contentWidth": 340, "tabsWidth": 0] from profile.state()
+
+on input(id, text) { profile.search(text) }
+on change(name) { if name == "p" && !p.searching && query != "" { query = "" } }
+
+component SideButton(icon, side, label, name) {
+    ZStack(alignment: .center) { Image(icon).frame(width: side, height: side) }.frame(width: 40, height: 40)
+        .glass(radius: 20, tint: tint, shadow: true, border: true, interactive: true).pressScale(0.9).cursor("pointingHand").accessibility(label, role: "button").id(name)
+}
+
+ZStack(alignment: .topLeading) {
+    let left = floor((w - p.contentWidth) / 2)
+    if p.searching {
+        HStack(spacing: 0) {
+            SearchField(p.placeholder, text: $query).id("profile.search").frame(height: 30).fillWidth().onChange { profile.search(newValue) }
+            Text(l10n("Alert.Cancel")).font(size: 13).color("accent").lineLimit(1).padding(leading: 10).cursor("pointingHand")
+                .accessibility(l10n("Alert.Cancel"), role: "button").id("profile.search.cancel").onTap { profile.searching(false) }
+        }.padding(leading: 8, trailing: 14).pixelCenter().frame(width: p.contentWidth, height: 40).background("card").cornerRadius(20).margin(leading: left, top: 12)
+    } else {
+        let side = p.canSearch || p.hasMenu ? 48 : 0
+        let shown = min(p.contentWidth - side, p.tabsWidth)
+        if count(p.tabs) > 0 {
+            ZStack(alignment: .topLeading) {
+                ScrollView(.horizontal, reveal: "profile.tab." + p.tab) {
+                    for t in p.tabs key t.id {
+                        HStack(spacing: 0) {
+                            Text(t.title).font(size: 14, weight: .medium).color("text").lineLimit(1)
+                            if count(t.icons) > 0 {
+                                Spacer().frame(width: 2, height: 1)
+                                for icon in t.icons key icon { Media(icon).frame(width: 18, height: 18).margin(trailing: 1) }
+                            }
+                        }.justify(.center).pixelCenter().frame(width: t.width, height: 34).background(p.tab == t.id ? "tabFill" : "clear").cornerRadius(17)
+                            .cursor("pointingHand").accessibility(t.title, role: "tab").id("profile.tab." + t.id)
+                            .onTap { profile.tab(t.id) }.onMenu { profile.tabMenu(t.id) }
+                    }
+                }.frame(width: shown - 6, height: 34).cornerRadius(17).clip().margin(leading: 3, top: 3)
+            }.frame(width: shown, height: 40).glass(radius: 20, tint: tint, shadow: true, border: true)
+                .margin(leading: min(floor((w - shown) / 2), left + p.contentWidth - side - shown), top: 12)
+        }
+        if p.canSearch {
+            SideButton(icon: "icon.searchField", side: 16, label: l10n("SearchField.Search"), name: "profile.search.open").margin(leading: left + p.contentWidth - 40, top: 12).onTap { profile.searching(true) }
+        } else if p.hasMenu {
+            SideButton(icon: "icon.chatActionsText", side: 24, label: l10n("VoiceOver.Common.More"), name: "profile.tab.more").margin(leading: left + p.contentWidth - 40, top: 12).onTap { profile.item("menu") }
+        }
+    }
+}.frame(width: w, height: 64)

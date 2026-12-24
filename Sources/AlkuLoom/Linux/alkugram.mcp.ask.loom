@@ -1,0 +1,43 @@
+// What an AI tool asks to do over MCP (docs/mcp.md): where it goes and exactly what goes. The buttons are the modal's own;
+// Return does not press them, as the window may come up while the user types. State: see McpWindows in MCP+Host.swift.
+meta presentation = "modal"
+meta closeButton = true
+meta background = "background"
+meta returnKey = "none"
+meta buttonState = "button"
+
+state who = ""
+state facts = []
+state header = ""
+state message = ""
+state note = ""
+// Its button is red for what removes, deletes or blocks.
+state button = ["destructive": false]
+
+ScrollView {
+    VStack(spacing: 0, alignment: .leading) {
+        SectionGap().frame(height: 10)
+        if who != "" { Footer(text: who).id("mcp.who") }
+        if count(facts) > 0 {
+            SectionGap()
+            Card(trailing: 0) {
+                for f, i in facts key i {
+                    if i > 0 { RowSeparator() }
+                    VStack(spacing: 2, alignment: .leading) {
+                        Text(f.title).font(.caption).color(.listGray).lineLimit(1)
+                        Text(f.value).font(.row).color("text")
+                    }.padding(h: 14, v: 8).fillWidth().id("mcp.fact." + str(i))
+                }
+            }
+        }
+        if message != "" {
+            SectionGap()
+            if header != "" { Header(text: header) }
+            Card(trailing: 0) {
+                Text(message).font(.row).color("text").padding(h: 14, v: 10).fillWidth().id("mcp.message")
+            }
+        }
+        if note != "" { Footer(text: note).id("mcp.note") }
+        SectionGap().frame(height: 10)
+    }
+}

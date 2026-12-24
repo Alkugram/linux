@@ -1,0 +1,9 @@
+{
+  "formatVersion": 2,
+  "id": "linux",
+  "name": "Linux",
+  "author": "AlkuGram",
+  "platform": "linux",
+  "version": "0.1.0",
+  "draft": true
+}

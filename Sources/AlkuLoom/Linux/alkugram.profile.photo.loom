@@ -1,0 +1,26 @@
+import profile
+
+// The photo in the Mac's profile header (peer.info.header.loom leaves its place to the host): 120 points, 22 from the
+// top; 114 inside a story ring, which that document draws. The gifts that circle it are GiftOrbit's.
+meta background = "clear"
+meta acceptsFocus = false
+
+state w = 380
+// The large photo is here (ProfileBigPhoto): the round one gives way to it.
+state covered = false
+state p = ["open": false, "avatar": "", "photo": 120, "video": "", "opened": 0] from profile.state()
+
+ZStack(alignment: .topLeading) {
+    if p.open && p.opened > 0 {
+        Rect().frame(width: w, height: p.opened).background("#00000001")
+            .accessibility(l10n("VoiceOver.Common.ProfilePhoto"), role: "button").id("profile.photo.large").onTap { profile.photo() }.onMenu { emit("photoMenu") }
+        if !covered { Image(p.avatar).frame(width: p.photo, height: p.photo).margin(leading: (w - p.photo) / 2, top: (p.opened - p.photo) / 2) }
+    } else if p.open && p.avatar != "" {
+        ZStack(alignment: .center) {
+            Image(p.avatar).frame(width: p.photo, height: p.photo)
+            // A photo that moves (chatPhoto.animation), over its still.
+            if p.video != "" { Media(p.video).frame(width: p.photo, height: p.photo).accessibility(role: "none") }
+        }.frame(width: 120, height: 120).margin(leading: (w - 120) / 2, top: 22).pressScale(0.97)
+            .accessibility(l10n("VoiceOver.Common.ProfilePhoto"), role: "button").id("profile.photo").onTap { profile.photo() }.onMenu { emit("photoMenu") }
+    }
+}.fillWidth().fillHeight()

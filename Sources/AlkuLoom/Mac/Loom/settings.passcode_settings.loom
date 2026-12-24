@@ -1,0 +1,98 @@
+title "Telegram.PasscodeSettingsViewController"
+meta analytics = "settings.privacy.passcode"
+meta ready = "data"
+meta commandBackKeyPassThrough = true
+meta swipeBackUsesDistanceThreshold = true
+
+import passcodeSettings
+import ui
+
+state data = ["ready": false, "hasPasscode": false, "timeout": nil, "biometric": false, "useTouchId": false, "walletAvailable": false, "walletProtection": nil, "walletBiometricsAvailable": false, "encryption": ""] from passcodeSettings.state()
+
+func duration(t) = t < 60 ? l10n("Timer.Seconds_other", t) : t < 3600 ? l10n("Timer.Minutes_other", floor(t / 60)) : t < 86400 ? l10n("Timer.Hours_other", floor(t / 3600)) : l10n("Timer.Days_other", floor(t / 86400))
+func autoLock(t) = t == nil || t < 0 ? l10n("Passcode.AutoLock.Disabled") : l10n("Passcode.AutoLock.IfAway", duration(t))
+func autoLockMenu() = [
+    ["title": l10n("Passcode.AutoLock.Disabled"), "id": -1],
+    ["title": autoLock(60), "id": 60],
+    ["title": autoLock(300), "id": 300],
+    ["title": autoLock(3600), "id": 3600],
+    ["title": autoLock(18000), "id": 18000]
+]
+// Linux: whether TDLib's database is encrypted, and where its key is ("passcode", "keyring", "file"); "off", "unfinished", "working",
+// "damaged"; "" hides the section.
+func encrypted() = data.encryption == "passcode" || data.encryption == "keyring" || data.encryption == "file"
+func passcodeText() = l10n(encrypted() ? "AlkuGram.Passcode.TextEncrypted" : "AlkuGram.Passcode.Text")
+component EncryptionSection() {
+    SectionGap()
+    Header(text: l10n("AlkuGram.Encryption.Title"), tight: true)
+    Card {
+        if encrypted() || data.encryption == "damaged" {
+            Row(id: "encryption") {
+                RowTitle(text: l10n("AlkuGram.Encryption.Row"))
+                Spacer()
+                RowValue(text: l10n(encrypted() ? "AlkuGram.Encryption.On" : "AlkuGram.Encryption.Problem")).lineLimit(1).padding(leading: 16)
+            }
+        } else if data.encryption == "working" {
+            Row(id: "encryption") {
+                RowTitle(text: l10n("AlkuGram.Encryption.Working"))
+                Spacer()
+                Spinner().frame(width: 16, height: 16).color(.secondary)
+            }
+        } else {
+            ActionRow(title: l10n(data.encryption == "unfinished" ? "AlkuGram.Encryption.Finish" : "AlkuGram.Encryption.TurnOn"), id: "encrypt").onTap { passcodeSettings.open("encrypt") }
+        }
+    }
+    Footer(text: l10n("AlkuGram.Encryption.Text." + data.encryption), tight: true)
+}
+
+func walletEditable() = data.walletProtection != nil
+func walletProtected() = data.walletProtection.enabled == true
+func walletBiometricsEnabled() = data.walletProtection.biometricsEnabled == true
+
+on timeoutPicked(seconds) { passcodeSettings.setTimeout(seconds) }
+
+SettingsScreen {
+    if data.ready {
+        SectionGap()
+        if !data.hasPasscode {
+            Card { ActionRow(title: l10n("Passcode.TurnOn"), id: "turnOn").onTap { passcodeSettings.open("install") } }
+            Footer(text: passcodeText(), tight: true)
+            if data.encryption != "" { EncryptionSection() }
+        } else {
+            Card {
+                ActionRow(title: l10n("Passcode.TurnOff"), id: "turnOff").onTap { passcodeSettings.open("disable") }
+                RowSeparator()
+                ActionRow(title: l10n("Passcode.Change"), id: "change").onTap { passcodeSettings.open("change") }
+            }
+            Footer(text: passcodeText(), tight: true)
+            if data.encryption != "" { EncryptionSection() }
+            SectionGap()
+            Header(text: l10n("Passcode.SettingsViewController.LockTelegram"), tight: true)
+            Card {
+                Row(id: "autoLock") {
+                    RowTitle(text: l10n("Passcode.Autolock"))
+                    Spacer()
+                    RowValue(text: autoLock(data.timeout)).lineLimit(1).padding(leading: 16)
+                }.onTap { ui.menu("timeoutPicked", autoLockMenu()) }
+                if data.biometric {
+                    RowSeparator()
+                    SwitchRow(title: l10n("Passcode.UseTouchId"), on: data.useTouchId, id: "touchId").onTap { passcodeSettings.setTouchId(!data.useTouchId) }
+                }
+            }
+            if data.walletAvailable {
+                SectionGap()
+                Header(text: l10n("Passcode.SettingsViewController.LockWallet"), tight: true)
+                Card {
+                    SwitchRow(title: l10n("Passcode.SettingsViewController.ConfirmWithPasscode"), on: walletProtected(), id: "walletProtection", enabled: walletEditable(), controlled: true)
+                        .onTap { if walletEditable() { passcodeSettings.open("walletProtection", !walletProtected()) } }
+                    if walletProtected() && (data.walletBiometricsAvailable || walletBiometricsEnabled()) {
+                        RowSeparator()
+                        SwitchRow(title: l10n("Passcode.SettingsViewController.ConfirmWithTouchId"), on: walletBiometricsEnabled(), id: "walletBiometrics", enabled: walletEditable(), controlled: true)
+                            .onTap { if walletEditable() { passcodeSettings.open("walletBiometrics", !walletBiometricsEnabled()) } }
+                    }
+                }
+                Footer(text: l10n("Passcode.SettingsViewController.WalletInfo"), tight: true)
+            }
+        }
+    }
+}

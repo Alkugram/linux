@@ -1,0 +1,30 @@
+--- a/Loom/gallery.controls.loom	2026-12-23 01:15:05
++++ b/Loom/gallery.controls.loom	2026-12-23 01:15:05
+@@ -5,7 +5,7 @@
+ meta acceptsFocus = false
+ 
+ state data = ["phase": "hidden", "entry": nil, "entryCanShare": true, "galleryCanShare": true, "author": nil, "zoom": nil] from galleryControls.state()
+-state strip = ["items": [], "selectedKey": nil, "revision": 0, "animated": false] from galleryThumbs.state()
++state strip = ["items": [], "selectedKey": nil, "revision": 0, "animated": false, "x": 0, "w": 0] from galleryThumbs.state()
+ state shown = ["zoom": true, "rotate": true, "fastSave": true]
+ state hover = ""
+ 
+@@ -86,7 +86,8 @@
+                 }
+             }
+         }.fillWidth().frame(height: 80).cornerRadius(4, curve: "continuous").clip()
+-    }.frame(width: count(strip.items) > 1 ? min(400, count(strip.items) * 44 + (strip.selectedKey == nil ? 0 : 40)) : 0, height: 80)
++    // Linux: the viewer is as wide as the window, not the screen, so the host keeps the strip off the name and the buttons.
++    }.frame(width: strip.w, height: 80)
+         .animation(duration: strip.animated ? 0.2 : 0, curve: "easeOut")
+ }
+ 
+@@ -117,7 +118,7 @@
+         ZStack(alignment: .leading) { NameText() }.frame(height: 150).pixelCenter().margin(leading: 150)
+     }
+ 
+-    Thumbs().alignSelf(.top).margin(top: 35).id("thumbs")
++    Thumbs().margin(leading: strip.x, top: 35).id("thumbs")
+ 
+     HStack(spacing: 0) {
+         Spacer()

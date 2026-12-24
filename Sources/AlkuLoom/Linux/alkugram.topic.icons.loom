@@ -1,0 +1,23 @@
+// AlkuGram for Linux: the icons a forum topic can have (the Mac's CustomEmojiPicker in forum.topic.loom's picker slot):
+// 36-point pictures in 44-point cells, the chosen one on a rounded square.
+//
+// The host sets icons (records id, media), selected and columns, and gets pick(id).
+meta background = "clear"
+
+state icons = []
+state selected = ""
+state columns = 6
+
+ScrollView {
+    VStack(spacing: 0, alignment: .leading) {
+        for row in range(ceil(count(icons) / columns)) key row {
+            HStack(spacing: 0) {
+                for icon in slice(icons, row * columns, row * columns + columns) key icon.id {
+                    ZStack(alignment: .center) { Media(icon.media).frame(width: 32, height: 32).disabled(true) }.frame(width: 44, height: 44)
+                        .background(icon.id == selected ? "separator" : "clear").cornerRadius(10).pressScale(1.1)
+                        .cursor("pointingHand").onTap { emit("pick", icon.id) }.accessibility(icon.id, role: "button").id("icon:" + icon.id)
+                }
+            }.justify(.start).id("row:" + str(row))
+        }
+    }.padding(8).fillWidth()
+}.fillWidth().fillHeight().background("background")

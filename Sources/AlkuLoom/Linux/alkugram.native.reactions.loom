@@ -1,0 +1,66 @@
+// AlkuGram for Linux: the quick-reaction strip over a message's native menu, the `LoomMenuPresenter.topPanel` view
+// (its own popup above the menu's top right corner), drawn as Telegram for macOS's ContextAddReactionsListView in
+// ChatHistoryRowActions: a view `width + 20` by 60 whose bar is inset 10 (5 from the top, 15 from the bottom), a
+// 20-point-radius glass capsule; 37-by-34 reaction cells 40 points apart from 1 point in and 3 down (fewer than six
+// centred in the bar), and with `more` the 26-point round expand button (ShowMore) 7 points in from the bar's right
+// end and top. All the available reactions scroll sideways (a wheel scrolls them too), fading out at the edges there
+// are more behind (topGradient / bottomGradient).
+// The host sets `w` (the bar's width), `inset` (where the first cell starts), `reactions` [{i, e, m, on}] (the emoji
+// or the media of a custom one, whether the user has put it), `more` and `tint`.
+// Emits: react(index), moreReactions().
+
+meta background = "clear"
+
+state w = 320
+state inset = 1
+state reactions = []
+state more = true
+state tint = [0.18, 0.18, 0.18, 0.92]
+state hover = ""
+state sx = 0
+// While the strip comes out of the pointer (StripAppearance.swift): the capsule's place, how far its middle is from where it ends, and each cell's [size, sight].
+state grow = null
+
+func viewport() = w - (more ? 38 : 0)
+func cell(i, n) = grow == null ? 1 : count(grow.cells) > i ? grow.cells[i][n] : 0
+func content() = inset + count(reactions) * 40
+
+ZStack(alignment: .topLeading) {
+    ZStack {}.frame(width: grow == null ? w : grow.w, height: grow == null ? 40 : grow.h)
+        .glass(radius: grow == null ? 20 : min(20, grow.h / 2), tint: tint, shadow: true, border: true)
+        .margin(leading: grow == null ? 10 : grow.x, top: grow == null ? 5 : grow.y).id("reactions.glass")
+    ZStack(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
+            ScrollView(.horizontal, offset: $sx) {
+                Spacer().frame(width: inset, height: 40)
+                for r in reactions key r.i {
+                    ZStack(alignment: .center) {
+                        if r.on { Circle().fill("text@0.14").frame(width: 30, height: 30) }
+                        if r.m != "" { Media(r.m).frame(width: r.on ? 25 : 30, height: r.on ? 24 : 30) }
+                        else { Text(r.e).font(size: r.on ? 20 : 25).lineLimit(1) }
+                    }.frame(width: 37, height: 34).scale(grow != null ? cell(r.i, 0) : hover == "r" + str(r.i) ? 1.15 : 1).animation(duration: grow == null ? 0.15 : 0, curve: "easeOut")
+                        .margin(top: 3, trailing: 3)
+                        .onHover { hover = hovering ? "r" + str(r.i) : (hover == "r" + str(r.i) ? "" : hover) }
+                        .cursor("pointingHand").pressScale(0.9).opacity(cell(r.i, 1))
+                        .onTap { hover = ""; emit("react", r.i) }
+                        .accessibility(r.e, role: "button").id("react." + str(r.i))
+                }
+            }.frame(width: viewport(), height: 40).id("reactions.scroll").mask {
+                // Cells fade out over 24 points at an edge that hides more of them.
+                Rect().frame(width: viewport(), height: 40).gradient(colors: ["#000000" + (sx > 0.5 ? "00" : "ff"), "#000000ff", "#000000ff", "#000000" + (sx < content() - viewport() - 0.5 ? "00" : "ff")],
+                                                                     stops: [0, 24 / viewport(), 1 - 24 / viewport(), 1], start: [0, 0.5], end: [1, 0.5])
+            }
+        }.frame(width: w, height: 40).cornerRadius(grow == null ? 20 : 0).clip(grow == null)
+        if more {
+            ZStack(alignment: .center) {
+                Image("icon.reactionsShowMore").frame(width: 24, height: 24)
+            }.frame(width: 26, height: 26).background(hover == "rmore" ? "text@0.16" : "text@0.1").cornerRadius(13)
+                .margin(leading: w - 33, top: 7).scale(cell(count(reactions), 0)).opacity(cell(count(reactions), 1))
+                .onHover { hover = hovering ? "rmore" : (hover == "rmore" ? "" : hover) }
+                .cursor("pointingHand").pressScale(0.9)
+                .onTap { hover = ""; emit("moreReactions") }
+                .accessibility(l10n("VoiceOver.Common.More"), role: "button").id("react.more")
+        }
+    }.frame(width: w, height: 40).offset(y: grow == null ? 0 : grow.dy)
+        .margin(leading: 10, top: 5).id("reactions")
+}.frame(width: w + 20, height: 60)

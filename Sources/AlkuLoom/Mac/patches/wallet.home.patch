@@ -1,0 +1,278 @@
+--- a/Loom/wallet.home.loom
++++ b/Loom/wallet.home.loom
+@@ -22,7 +22,6 @@
+ state home = ["ready": false, "tab": "transactions", "collectibles": [], "transactions": [], "alkuAssets": [], "alkuNftHistory": [], "alkuAssetsTitle": "", "alkuNftHistoryTitle": ""] from walletHome.state()
+ state staking = nil from walletStaking.state()
+ state payout = nil
+-state opensStaking = false
+ state visible = false
+ state stakingNow = 0 from time.now(1000, visible && payout != nil && payout.closesAt > stakingNow)
+ state glare = false
+@@ -46,13 +45,10 @@
+ }
+ 
+ func menuItems(menu) = menu == nil ? [] :
+-    (menu.phase == "wallet" ? [["title": l10n("Wallet.Controller.Currency") + ": " + menu.selectedCurrency, "icon": "menu_globe", "items": currencyMenu(menu)],
+-                               ["title": menu.alkuDesignTitle, "icon": "menu_change_colors", "items": menu.alkuDesigns],
+-                               ["title": menu.alkuWalletsTitle, "id": "keys", "icon": "menu_cash_up"]] : [])
+-    + [["title": l10n("Wallet.Controller.PasscodeAndTouchId"), "id": "passcode", "icon": "menu_lock"],
+-       ["title": l10n("Wallet.Controller.KeysAndBackup"), "id": "keys", "icon": "menu_cloud"]]
+-    + (menu.hasConnectedApps ? [["title": l10n("Wallet.Controller.ConnectedApps"), "id": "apps", "icon": "menu_apps"]] : [])
+-    + [["separator": true], ["title": l10n("Wallet.Controller.HowItWorks"), "id": "info", "icon": "menu_show_info"]]
++    (menu.phase == "wallet" ? [["title": l10n("Wallet.Controller.Currency") + ": " + menu.selectedCurrency, "icon": "menu_globe", "id": "currencies"],
++                               ["title": menu.alkuDesignTitle, "icon": "menu_change_colors", "id": "designs"],
++                               ["separator": true]] : [])
++    + [["title": l10n("Wallet.Controller.HowItWorks"), "id": "info", "icon": "menu_show_info"]]
+ 
+ on rightButton() { ui.menu("menuPicked", menuItems(walletHome.menu())) }
+ 
+@@ -61,12 +57,10 @@
+         walletHome.setCardDesign(substring(id, 11))
+     } else if substring(id, 0, 9) == "currency:" {
+         walletHome.setCurrency(substring(id, 9))
+-    } else if id == "passcode" {
+-        walletHome.openPasscode()
+-    } else if id == "keys" {
+-        walletHome.openSettings()
+-    } else if id == "apps" {
+-        walletHome.openConnectedApps()
++    } else if id == "currencies" {
++        ui.menu("menuPicked", currencyMenu(walletHome.menu()))
++    } else if id == "designs" {
++        ui.menu("menuPicked", walletHome.menu().alkuDesigns)
+     } else if id == "info" {
+         walletHome.openInfo()
+     }
+@@ -84,8 +78,7 @@
+ 
+ on link(url) { wallet.openUrl(url) }
+ 
+-func stakingMode() = staking.info.staked > 0 ? "position" : "intro"
+-func showsStaking() = home.hasAddress && staking.info != nil && (staking.info.staked > 0 || stakingCanDeposit(staking.info))
++func showsStaking() = home.hasAddress && staking.info != nil && staking.info.staked > 0
+ func pendingWithdrawal(tx) = tx.stakingAction == 2 ? staking.withdrawals[tx.tx] : nil
+ func isWaiting(withdrawal) = withdrawal != nil && withdrawal.closesAt > stakingNow
+ func stakingPayout(snapshot) {
+@@ -113,25 +106,10 @@
+     return length < 12 ? [] : [substring(address, 0, 4), substring(address, 4, 6) + substring(address, length - 6, length - 4), substring(address, length - 4)]
+ }
+ 
+-on openStakingWhenReady() {
+-    if opensStaking && staking.available == false {
+-        opensStaking = false
+-    } else if opensStaking && visible && home.hasAddress && staking.info != nil {
+-        opensStaking = false
+-        walletHome.openStaking(stakingMode())
+-    }
+-}
++on willAppear() { visible = true }
+ 
+-on willAppear() {
+-    visible = true
+-    emit("openStakingWhenReady")
+-}
+-
+ on willDisappear() { visible = false }
+-on stakingVisibility(isVisible) {
+-    visible = isVisible
+-    if visible { emit("openStakingWhenReady") }
+-}
++on stakingVisibility(isVisible) { visible = isVisible }
+ 
+ on openStakingWithdrawal(tx, source) {
+     let withdrawal = staking.withdrawals[tx]
+@@ -141,7 +119,6 @@
+ 
+ on change(name) {
+     if name == "staking" { payout = stakingPayout(staking) }
+-    if name == "home" || name == "staking" { emit("openStakingWhenReady") }
+     if name == "stakingNow" && visible && payout != nil && stakingNow >= payout.closesAt { walletStaking.refresh() }
+     if name == "home" || name == "headerCollapsed" {
+         let showBalance = headerCollapsed && home.phase == "wallet" && home.balanceText != nil
+@@ -150,11 +127,6 @@
+     }
+ }
+ 
+-func banners() = (home.waltHasBalance ? [["id": "walt", "amount": ""]] : [])
+-    + (home.earnings >= 10000000000 ? [["id": "earnings", "amount": home.earningsText]] : [])
+-    + (home.previousBalance > 0 ? [["id": "previousWallets", "amount": home.previousBalanceText]] : [])
+-
+-func settingUp() = contains(["creating", "empty", "restoring"], home.phase)
+ func hasTabs() = home.phase == "wallet" || home.hasCollectibles || home.canLoadMoreCollectibles
+ func tabIds() = ["transactions", "collectibles", "assets", "nftHistory"]
+ func tabIndex() = home.tab == "collectibles" ? 1 : (home.tab == "assets" ? 2 : (home.tab == "nftHistory" ? 3 : 0))
+@@ -162,30 +134,6 @@
+ func loadingTransactions() = home.loadingMore || home.continuousLoading
+ func loadingCollectibles() = home.refreshingCollectibles || home.loadingMoreCollectibles
+ 
+-component Chevron() {
+-    Image("next").padding(leading: 6)
+-}
+-
+-component BannerRow(banner, last) {
+-    let prefix = banner.id == "walt" ? l10n("Wallet.Controller.WaltFundsBanner") :
+-        (banner.id == "earnings" ? l10n("Wallet.Controller.EarningsBannerPrefix") : l10n("Wallet.Controller.PreviousWalletsBannerPrefix"))
+-    let suffix = banner.id == "walt" ? "" :
+-        (banner.id == "earnings" ? l10n("Wallet.Controller.EarningsBannerSuffix") : l10n("Wallet.Controller.PreviousWalletsBannerSuffix"))
+-    ZStack(alignment: .bottom) {
+-        HStack(spacing: 0) {
+-            Text(prefix).font(size: 14, weight: "medium").color(.text).lineLimit(1).offset(y: 1)
+-            if banner.amount != "" {
+-                Image("walletHome:asset:Wallet_TransactionGram").frame(width: 18, height: 18).margin(trailing: 3)
+-                Text(banner.amount).font(size: 14, weight: "medium").color(.accent).lineLimit(1).offset(y: 1)
+-            }
+-            Text(suffix).font(size: 14, weight: "medium").color(.text).lineLimit(1).offset(y: 1)
+-            Spacer()
+-            Chevron()
+-        }.padding(h: rowInset).frame(height: 46).fillWidth()
+-        if !last { RowSeparator() }
+-    }.fillWidth().pressColor(.highlight).id("banner_" + banner.id).onTap { walletHome.openBanner(banner.id) }
+-}
+-
+ func ex(x) = pow(2.718281828459045, x)
+ func spring(t, d, w) = t <= 0 ? 0 : 1 - ex(0 - d * t) * (cos(w * t) + d / w * sin(w * t))
+ func clamp01(x) = max(0, min(1, x))
+@@ -383,8 +331,10 @@
+         }
+         if withdrawal != nil && !tx.pending {
+             ZStack {
+-                Image("walletHome:asset:Icon_SecretTimer:white").frame(width: 11, height: 11)
+-            }.frame(width: 14, height: 14).background(.accent).cornerRadius(7).margin(h: 1, v: 1).background(.card).cornerRadius(8)
++                ZStack {
++                    Image("walletHome:asset:Icon_SecretTimer:onAccent").frame(width: 11, height: 11)
++                }.frame(width: 14, height: 14).background(.accent).cornerRadius(7)
++            }.frame(width: 16, height: 16).background(.card).cornerRadius(8)
+                 .offset(x: 25, y: 25).id(tx.id + "_waitingBadge").accessibility(role: "none")
+         }
+         if tx.pending && tx.avatar != "" {
+@@ -535,17 +485,16 @@
+     }
+ }
+ 
+-component ActionButton(id, event, title, enabled) {
++component ActionButton(id, title, enabled) {
+     TextButton(title: title, size: 14, weight: "medium", color: home.accentLightness > 0.8 ? "#000000" : "#ffffff", height: 44)
+         .fillWidth().grow().glass(radius: 999, tint: .accent, interactive: true).opacity(enabled ? 1 : 0.6)
+-        .disabled(!enabled).accessibility(title, role: "button").id(id).onTap { if event == "receive" { walletHome.receive() } else { walletHome.send() } }
++        .disabled(!enabled).accessibility(title, role: "button").id(id).onTap { walletHome.receive() }
+ }
+ 
+ component ActionsGlare() {
+     Glare().fillWidth().frame(height: 44).accessibility(role: "none").mask {
+         HStack(spacing: 10) {
+             Rect().background("black").cornerRadius(22).frame(height: 44).fillWidth().grow()
+-            Rect().background("black").cornerRadius(22).frame(height: 44).fillWidth().grow()
+         }.fillWidth()
+     }
+ }
+@@ -603,27 +552,19 @@
+ FillScreen(bottom: 24) {
+     if home.ready {
+         SectionGap().frame(height: 10)
+-        if count(banners()) > 0 {
+-            Card(trailing: 0) {
+-                let visibleBanners = banners()
+-                for banner, i in visibleBanners key banner.id {
+-                    BannerRow(banner: banner, last: i == count(visibleBanners) - 1)
+-                }
+-            }
+-            SectionGap().frame(height: 10)
+-        }
+         PayoutBanner(payout: payout)
+-        VStack(spacing: 0) { Media("wallet.card").value(offset).fillWidth().id("card") }.padding(h: pageInset)
++        if home.hasAddress {
++        VStack(spacing: 0) { Media("wallet.card").frame(height: ceil((width - 2 * pageInset) * 220 / 370)).fillWidth().accessibility(l10n("Wallet.Controller.AddFunds"), role: "button").id("card").onTap { walletHome.receive() } }.padding(h: pageInset)
+         SectionGap().frame(height: 12)
+         VStack(spacing: 0) {
+             ZStack(alignment: .topLeading) {
+                 HStack(spacing: 10) {
+-                    ActionButton(id: "actionReceive", event: "receive", title: l10n("Wallet.Controller.AddFunds"), enabled: home.hasAddress)
+-                    ActionButton(id: "actionSend", event: "send", title: l10n("Wallet.Controller.Send"), enabled: home.hasAddress && !home.resolvingSigningAccess)
++                    ActionButton(id: "actionReceive", title: l10n("Wallet.Controller.AddFunds"), enabled: home.hasAddress)
+                 }.frame(height: 44).fillWidth()
+                 if glare { ActionsGlare().id("glare") }
+             }.fillWidth().id("actions")
+         }.padding(h: pageInset).zIndex(1)
++        }
+         if showsStaking() {
+             SectionGap().frame(height: 12)
+             let info = staking.info
+@@ -639,29 +580,15 @@
+                         Text(stakingDesc).font(size: 13).color(info.staked > 0 ? "green" : "secondary").lineLimit(2).padding(top: 2)
+                     }.padding(v: 9).grow()
+                     RowNext()
+-                }.accessibility(stakingTitle, role: "button", value: stakingDesc).onTap { walletHome.openStaking(stakingMode(), nil, nil, "staking") }
+-            }
+-            let remaining = max(0, (staking.balance ?? 0) - staking.depositReserve)
+-            let reward = stakingYearlyReward(info.staked + remaining, apr)
+-            if info.staked > 0 && remaining >= 1000000000 && reward > 0 && stakingCanDeposit(info) {
+-                Text(l10n("Wallet.Staking.StakeRemaining", stakingGrams(reward))).font(size: 12).color(.secondary).markdown("links")
+-                    .onLink { walletHome.openStaking("stake", nil, nil, "staking") }.padding(leading: headerInset, top: 7, trailing: 34).fillWidth()
+-            }
+-        }
+-        if home.hasTwoStepAuth == false && count(home.transactions) > 0 {
+-            SectionGap().frame(height: 12)
+-            Card {
+-                Row(id: "protect") {
+-                    Image("walletHome:asset:Wallet_AccountProtection").frame(width: 24, height: 24).mask("thumb").margin(top: 2, trailing: 10)
+-                    RowTitle(text: l10n("Wallet.Controller.ProtectAccount"), color: "red")
+-                    Spacer()
+-                    RowNext()
+-                }.onTap { walletHome.openAccountProtection() }
++                }.accessibility(stakingTitle, role: "button", value: stakingDesc).onTap { walletHome.openStaking("position", nil, nil, "staking") }
+             }
+         }
+-        if settingUp() {
+-            SectionGap().frame(height: 12)
+-            Footer(text: l10n("Wallet.Controller.SettingUp"))
++        if (home.notice ?? "") != "" {
++            VStack(spacing: 0, alignment: .center) {
++                Media("wallet.notice").frame(width: 110, height: 110).accessibility(role: "none")
++                Text(home.noticeTitle).font(size: 18, weight: "medium").color(.text).textAlign(.center).padding(top: 10).fillWidth()
++                Text(home.notice).font(size: 13).color(.secondary).textAlign(.center).padding(top: 8).fillWidth()
++            }.padding(leading: 36, top: 6, trailing: 36).fillWidth().id("notice")
+         }
+         if hasTabs() {
+             SectionGap().frame(height: 12)
+@@ -677,18 +604,17 @@
+                 VStack(spacing: 0, alignment: .leading) {
+                     LazyGrid(columns: 3, spacing: 10, rowSpacing: 10, cellHeight: tile) {
+                         for address in home.collectibles key address {
+-                            Media("wallet.collectible:" + address).frame(width: tile, height: tile).id("collectible_" + address)
++                            Media("wallet.collectible:" + address).frame(width: tile, height: tile).id("collectible_" + address).onTap { emit("collectible", address) }
+                         }
+                     }.frame(width: tile * 3 + 20).id("collectibles")
+                 }.padding(h: pageInset).fillWidth()
++            } else if !loadingCollectibles() && !home.canLoadMoreCollectibles {
++                AlkuList(loaded: true, empty: home.collectiblesEmpty)
+             } else {
+                 Card(trailing: 0) {
+                     LoadMoreRow(loading: loadingCollectibles(), id: "loadMoreCollectibles").onTap { walletHome.loadMore() }
+                 }
+             }
+-            if home.phase == "wallet" && home.hasGifts {
+-                Text(l10n("Wallet.Controller.StickerGridFooter")).font(size: 13).color(.secondary).textAlign(.center).padding(leading: 32, top: 6, bottom: 5, trailing: 32).fillWidth()
+-            }
+         } else if selectedTab() == "assets" {
+             SectionGap().frame(height: 12)
+             if count(home.alkuAssets) > 0 {
+@@ -735,8 +661,11 @@
+             }.padding(h: pageInset)
+             let minimum = l10n(home.minimumAmount == "1" ? "TonAmountFormat.Gram" : "TonAmountFormat.Grams", home.minimumAmount)
+             Text(l10n("Wallet.Controller.SmallTransactionsHidden", minimum)).font(size: 11.5).color(.listGray).padding(leading: headerInset, top: 7, trailing: 34).fillWidth()
+-        } else {
+-            SectionGap().frame(height: settingUp() ? 8 : 26)
++        } else if home.canLoadMore {
++            SectionGap().frame(height: 12)
++            Card(trailing: 0) { LoadMoreRow(loading: loadingTransactions(), id: "loadMore").onTap { walletHome.showMoreTransactions() } }
++        } else if home.phase != "failed" {
++            SectionGap().frame(height: home.hasAddress ? 26 : 16)
+             InfoParagraph(icon: "walletHome:asset:Wallet_InfoFast:accent", title: l10n("Wallet.Controller.InstantTransfers"), text: l10n("Wallet.Controller.InstantTransfersInfo"))
+             InfoParagraph(icon: "walletHome:asset:Wallet_InfoCheap:accent", title: l10n("Wallet.Controller.ZeroFees"), text: l10n("Wallet.Controller.ZeroFeesInfo_other", home.freeTransfers))
+             InfoParagraph(icon: "walletHome:asset:Wallet_InfoVerified:accent", title: l10n("Wallet.Controller.BlockchainVerified"), text: l10n("Wallet.Controller.BlockchainVerifiedInfo"))
+@@ -744,4 +673,4 @@
+             Text(l10n("Wallet.Controller.TermsAgreement", "https://telegram.org/tos")).font(size: 13).color(.listGray).markdown("links").onLink { emit("link", url) }.textAlign(.center).padding(leading: 20, top: 3, trailing: 20, bottom: 2).fillWidth()
+         }
+     }
+-}.loadMore(threshold: 240, loading: loadingTransactions() || loadingCollectibles(), token: [selectedTab(), count(home.transactions)])
++}.loadMore(threshold: 240, loading: home.loadingMore || loadingCollectibles(), token: [selectedTab(), count(home.transactions)])

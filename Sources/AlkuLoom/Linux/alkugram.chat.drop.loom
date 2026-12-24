@@ -1,0 +1,46 @@
+// Files dragged over the chat, as Telegram for macOS's DraggingView shows them (LoomNative/Controls/DraggingView.swift,
+// items from ChatController+Dragging.swift): over the chat, 8 points in, one box per way to send, stacked with 8
+// between them; each box has the background colour, an 18-point corner radius and a 2-point border in the border
+// colour (the accent under the pointer), and centred text: "Drop files here to send them" at 18 points in grayText,
+// under it how ("without compression" / "in a quick way") at 16 medium in the text colour. Dropping on a box sends
+// the files that way.
+// The host keeps this view over the window and routes drags over the chat to it (ShellView.dropCatcher); clicks go
+// through (`hitThrough`). It sets the chat's `x`, width `w` and height `h`, and `items` [{id, title, desc}] while
+// files are over the chat: the zone emits `dropZone(hovering, files)`, a box `drop(id, files)`.
+
+meta background = "clear"
+
+state x = 0
+state w = 600
+state h = 600
+state items = []
+state hover = ""
+
+ZStack(alignment: .topLeading) {
+    ZStack(alignment: .topLeading) {
+        let n = max(1, count(items))
+        let ih = ceil((h - 16 - 8 * (n - 1)) / n)
+        for item, i in items key item.id {
+            ZStack {
+                VStack(spacing: 2) {
+                    Text(item.title).font(size: 18).color("grayText").textAlign(.center).lineLimit(1)
+                    Text(item.desc).font(size: 16, weight: .medium).color("text").textAlign(.center).lineLimit(1)
+                }.frame(maxWidth: max(0, w - 16 - 20))
+            }.frame(width: max(0, w - 16), height: max(0, ih)).background("background").cornerRadius(18)
+                .border(hover == item.id ? "accent" : "border", 2)
+                .margin(leading: 8, top: 8 + i * (ih + 8))
+                .dropKinds("files,image")
+                .onDropHover {
+                    hover = hovering ? item.id : (hover == item.id ? "" : hover)
+                }
+                .onDrop { emit("drop", item.id, files) }
+                .id("drop." + item.id)
+        }
+    }.frame(width: w, height: h).margin(leading: x)
+        .hitThrough().dropKinds("files,image")
+        .onDropHover {
+            if !hovering { hover = "" }
+            emit("dropZone", hovering, files)
+        }
+        .id("drop.zone")
+}.frame(width: x + w, height: h)

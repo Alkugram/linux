@@ -1,0 +1,62 @@
+// AlkuGram for Linux: the folder editor's chat picker over the window, as Telegram for macOS's SelectPeers modal
+// for folders (ChatListFilterController's include / exclude pickers) shows it: a dimmed backdrop and a card in the
+// middle with the title, a search field, the chat types (CHAT TYPES) and the chats (CHATS) as rows with a checkbox,
+// and Cancel / Done at the bottom.
+//
+// The host sets `p` (open, title, done, cancel, query placeholder, rows: records kind "header" | "row", id, title,
+// avatar, picked) and gets: toggle(id), search(text), done(), cancel().
+meta background = "clear"
+
+state w = 800
+state h = 600
+state p = ["open": false, "title": "", "done": "", "cancel": "", "placeholder": "", "rows": []]
+state query = ""
+
+ZStack(alignment: .topLeading) {
+    if p.open {
+        Rect().background("#00000066").frame(width: w, height: h).onTap { emit("cancel") }.id("picker.backdrop")
+        let cw = 380
+        let ch = min(560, h - 60)
+        VStack(spacing: 0, alignment: .leading) {
+            HStack(spacing: 0) {
+                Spacer()
+                Text(p.title).font(size: 15, weight: .medium).color("text").lineLimit(1)
+                Spacer()
+            }.frame(width: cw, height: 48).pixelCenter()
+            HStack(spacing: 0) {
+                SearchField(p.placeholder, text: $query).onChange { emit("search", newValue) }.frame(width: cw - 20, height: 30).id("picker.search")
+            }.padding(leading: 10, bottom: 8)
+            Rect().background("border").frame(width: cw, height: 1)
+            ScrollView {
+                VStack(spacing: 0, alignment: .leading) {
+                    for row in p.rows key row.id {
+                        if row.kind == "header" {
+                            Text(row.title).font(size: 12).color("listGrayText").lineLimit(1).padding(leading: 16, top: 12, bottom: 6).id("picker.h." + row.id)
+                        } else {
+                            HStack(spacing: 0, alignment: .center) {
+                                ZStack(alignment: .leading) { Checkbox(selected: row.picked) }.frame(width: 34)
+                                Image(row.avatar).frame(width: 32, height: 32)
+                                Text(row.title).font(size: 14, weight: .medium).color("text").lineLimit(1).padding(leading: 10)
+                                Spacer()
+                            }.padding(leading: 12, trailing: 12).frame(width: cw, height: 44).pressColor(.highlight)
+                                .onTap { emit("toggle", row.id) }.accessibility(row.title, role: "checkBox", value: row.picked).id("picker.row." + row.id)
+                        }
+                    }
+                }.frame(width: cw)
+            }.frame(width: cw, height: ch - 48 - 38 - 1 - 1 - 60)
+            Rect().background("border").frame(width: cw, height: 1)
+            HStack(spacing: 10) {
+                ZStack(alignment: .center) {
+                    Text(p.cancel).font(size: 13, weight: .medium).color("grayText").lineLimit(1)
+                }.frame(width: floor((cw - 50) / 2), height: 40).background("text@0.08").cornerRadius(20)
+                    .pressScale(0.97).cursor("pointingHand").onTap { emit("cancel") }.accessibility(p.cancel, role: "button").id("picker.cancel")
+                ZStack(alignment: .center) {
+                    Text(p.done).font(size: 13, weight: .medium).color("accentText").lineLimit(1)
+                }.frame(width: floor((cw - 50) / 2), height: 40).background("accent").cornerRadius(20)
+                    .pressScale(0.97).cursor("pointingHand").onTap { emit("done") }.accessibility(p.done, role: "button").id("picker.done")
+            }.padding(leading: 20, top: 10, bottom: 10)
+        }.frame(width: cw, height: ch).background("background").cornerRadius(14)
+            .shadow(color: "black", radius: 20, x: 0, y: 6, opacity: 0.3)
+            .margin(leading: floor((w - cw) / 2), top: floor((h - ch) / 2)).id("picker.card")
+    }
+}.frame(width: w, height: h)

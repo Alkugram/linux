@@ -1,0 +1,25 @@
+// The cover of a story's video: its frame under the playhead over the strip the video editors have. StoryCover draws the
+// frame and hears the strip.
+meta presentation = "modal"
+meta width = 320
+meta fixedHeight = 468
+meta closeButton = true
+meta returnKey = "primary"
+meta autoFocus = false
+
+import videoTrim
+
+state timeline = nil from videoTrim.state("cover", 280.0, 48.0)
+
+on trimPointer(id, phase, value) { videoTrim.pointer(id, phase, value) }
+on trimSelect(id) { videoTrim.select(id) }
+on trimKey(id, name) { videoTrim.key(id, name) }
+on key(name) { if name == "left" || name == "right" { videoTrim.key("cover", name) } else { emit("pass") } }
+
+VStack(spacing: 14, alignment: .center) {
+    Media("storyCover:stage").frame(width: 216, height: 384).cornerRadius(14).clip()
+        .accessibility(l10n("Story.CreationView.StoryPreview"), role: "image").id("cover.stage")
+    ZStack(alignment: .topLeading) {
+        if timeline != nil { TrimTimeline(t: timeline, id: "cover") }
+    }.frame(width: 280, height: 48)
+}.padding(top: 6, bottom: 16).fillWidth()

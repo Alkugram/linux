@@ -1,0 +1,23 @@
+--- a/Loom/stories.privacy.loom	2026-12-22 18:57:47
++++ b/Loom/stories.privacy.loom	2026-12-22 18:57:47
+@@ -236,6 +236,8 @@
+             ui.info(l10n("Story.PrivacyModalController.ActiveLimitReached"))
+         } else if result == "remaining" {
+             ui.info(l10n("Story.PrivacyModalController.RemainingStories_other", remaining))
++        } else if result == "caption" {
++            ui.info(l10n("Story.PrivacyModalController.CaptionLimit_other", account.captionLimit))
+         } else if result == "preparation" {
+             ui.info(l10n("Story.PrivacyModalController.MediaPreparationFailed"))
+         } else {
+@@ -276,10 +278,7 @@
+             Card(trailing: 0) {
+                 ZStack(alignment: .topLeading) {
+                     if previewImage != "" { Image(previewImage).contentMode("fill").frame(width: 100, height: 100).accessibility(l10n("VoiceOver.Common.Story")) }
+-                    TextField(l10n("PreviewSender.CaptionPlaceholder"), text: $caption)
+-                        .rich(["entities": entities, "transforms": true]).color(.text).id("caption").fillWidth().frame(maxHeight: 90)
+-                        .padding(leading: 109, top: 5, trailing: 20)
+-                        .onChange { entities = newValue.entities ?? entities }
++                    Media("storyPrivacy:caption").frame(width: 193, height: 90).margin(leading: 109, top: 3)
+                     ZStack(alignment: .bottomTrailing) {
+                         ImageButton(image: emojiIcon, width: 30, height: 30, scale: 1.03)
+                             .id("emoji").accessibility(l10n("VoiceOver.Common.Emoji")).onTap { storyPrivacy.emoji("emoji") }

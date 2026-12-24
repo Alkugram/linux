@@ -1,0 +1,61 @@
+// The window before a plugin is installed: what it is, where it came from, what it may do, what the check of its code found.
+// Nothing of the plugin has run. State: see PluginWindows in Plugins+Host.swift. The host reads `enable` when Install is pressed.
+meta presentation = "modal"
+meta closeButton = true
+meta background = "background"
+meta returnKey = "none"
+
+state name = ""
+state facts = []
+state about = ""
+state warning = ""
+state permissions = []
+state findings = []
+state texts = ["may": "", "found": "", "note": "", "enable": ""]
+state enable = true
+
+on toggle(id) { enable = !enable; emit("enabled", enable) }
+
+func ink(level) = level == "danger" ? "red" : level == "caution" ? "#e6a23c" : "listGray"
+
+ScrollView {
+    VStack(spacing: 0, alignment: .leading) {
+        SectionGap().frame(height: 10)
+        Card(trailing: 0) {
+            VStack(spacing: 3, alignment: .leading) {
+                Text(name).font(size: 15, weight: .medium).color("text").lineLimit(2).id("plugin.name")
+                if about != "" { Text(about).font(size: 13).color("text").lineLimit(6).id("plugin.about") }
+                for f, i in facts key i { Text(f).font(.caption).color(.listGray).lineLimit(3).id("plugin.fact." + str(i)) }
+            }.padding(h: 14, v: 10).fillWidth()
+        }
+        if warning != "" { Footer(text: warning) }
+        SectionGap()
+        Header(text: texts.may)
+        Card(trailing: 0) {
+            for p, i in permissions key p.id {
+                if i > 0 { RowSeparator() }
+                VStack(spacing: 2, alignment: .leading) {
+                    Text(p.title).font(.row).color("text").lineLimit(3)
+                    if p.detail != "" { Text(p.detail).font(.caption).color(.listGray).lineLimit(4) }
+                }.padding(h: 14, v: 9).frame(minHeight: 38).fillWidth().id("plugin.may." + p.id)
+            }
+        }
+        if count(findings) > 0 {
+            SectionGap()
+            Header(text: texts.found)
+            Card(trailing: 0) {
+                for f, i in findings key i {
+                    if i > 0 { RowSeparator() }
+                    VStack(spacing: 2, alignment: .leading) {
+                        Text(f.title).font(.row).color(ink(f.level)).lineLimit(3)
+                        if f.detail != "" { Text(f.detail).font(.caption).color(.listGray).lineLimit(5) }
+                    }.padding(h: 14, v: 9).fillWidth().id("plugin.found." + str(i))
+                }
+            }
+        }
+        Footer(text: texts.note)
+        SectionGap()
+        Card(trailing: 0) { SwitchRow(title: texts.enable, on: enable, id: "enable", controlled: true) }
+        SectionGap().frame(height: 10)
+    }
+}

@@ -1,0 +1,27 @@
+--- a/Loom/invite.edit.loom
++++ b/Loom/invite.edit.loom
+@@ -130,15 +130,17 @@
+     SectionGap().frame(height: 10)
+     Card { InputRow(text: $name, id: "title", placeholder: l10n("EditInvitation.TitlePlaceholder"), limit: 32) }
+     Footer(text: l10n("EditInvitation.TitleDesc"))
+-    SectionGap()
+-    Card(trailing: feeOn ? 0 : 1) {
+-        SwitchRow(title: l10n("InviteLink.Sub.Text"), on: feeOn, id: "subscription", enabled: !isEditing)
+-        if feeOn {
+-            RowSeparator()
+-            FeeRow(value: $fee, enabled: !isEditing, amount: feeAmount(), usd: inviteEdit.usd(feeAmount()))
++    if peer.channel ?? true {
++        SectionGap()
++        Card(trailing: feeOn ? 0 : 1) {
++            SwitchRow(title: l10n("InviteLink.Sub.Text"), on: feeOn, id: "subscription", enabled: !isEditing)
++            if feeOn {
++                RowSeparator()
++                FeeRow(value: $fee, enabled: !isEditing, amount: feeAmount(), usd: inviteEdit.usd(feeAmount()))
++            }
+         }
++        Footer(text: isEditing ? l10n("InviteLink.Sub.Info.Editing") : l10n("InviteLink.Sub.Info"))
+     }
+-    Footer(text: isEditing ? l10n("InviteLink.Sub.Info.Editing") : l10n("InviteLink.Sub.Info"))
+     if !peer.isPublic {
+         SectionGap()
+         Card { SwitchRow(title: l10n("EditInvitation.RequestApproval"), on: approved(), id: "approval", enabled: !feeOn) }

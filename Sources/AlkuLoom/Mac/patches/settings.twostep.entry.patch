@@ -1,0 +1,33 @@
+
+--- a/Loom/settings.twostep.entry.loom
++++ b/Loom/settings.twostep.entry.loom
+@@ -20,6 +20,7 @@
+ state valueLength = 0
+ state last = ""
+ state error = ""
++state shown = ""
+ state updating = false
+ state bar = ["title": "Navigation.Next", "enabled": false, "loading": false, "hidden": false]
+ 
+@@ -37,7 +38,12 @@
+     : stage == "email" ? (change ? l10n("TwoStepAuth.EmailHelpChange") : l10n("TwoStepAuth.EmailHelp"))
+     : ""
+ 
++on reveal(id) { shown = shown == id ? "" : id }
++
++on reappear() { shown = "" }
++
+ on appear() {
++    shown = ""
+     if stage == "entry" { twoStep.forgetNew() }
+     bar = doneBar()
+ }
+@@ -142,7 +148,7 @@
+     let limit = stage == "code" && codeLength > 0 ? codeLength : 255
+     Card {
+         if secretStage() {
+-            SecretInputRow(secret: "twoStep.value", id: "value", length: valueLength, placeholder: placeholder(), limit: limit, counter: limit > 30)
++            SecretInputRow(secret: "twoStep.value", id: "value", length: valueLength, placeholder: placeholder(), limit: limit, counter: limit > 30, revealed: shown == "value")
+         } else {
+             InputRow(text: $value, id: "value", placeholder: placeholder(), limit: limit, counter: limit > 30)
+         }

@@ -1,0 +1,65 @@
+// The Mac's alert (alerts.modal.loom as verifyAlert fills it): the title (medium 15), the text (13, grayText, centred),
+// checkbox options, then one to three buttons as 40-point capsules 10 apart, 20 from the edges. Two buttons sit side
+// by side with the main one on the right; three, or two with a
+// title too long for half the width, stack with the main one on top.
+// State: title, text, options [{text, on}], buttons [{id, title, style: "accent" | "red" | "plain"}], the main first.
+// Finishes with ["button": id, "options": [bool]].
+meta presentation = "modal"
+meta background = "clear"
+meta width = 350
+
+import ui
+
+state title = ""
+state text = ""
+state options = []
+state buttons = []
+state width = 350
+
+func fill(b) = b.style == "red" ? "red" : b.style == "accent" ? "accent" : "text@0.08"
+func ink(b) = b.style == "red" ? "#ffffff" : b.style == "accent" ? "accentText" : "grayText"
+
+func stacks() = count(buttons) > 2 || (count(buttons) == 2 && count(filter(buttons, b => count(b.title) > 19)) > 0)
+
+on pick(id) { ui.done(["button": id, "options": map(options, o => o.on)]) }
+on toggle(index) { options = map(range(count(options)), i => i == index ? ["text": options[i].text, "on": !options[i].on] : options[i]) }
+on primary() { emit("pick", buttons[0].id) }
+
+component AlertButton(b, bw) {
+    ZStack(alignment: .center) {
+        Text(b.title).font(size: 13, weight: .medium).color(ink(b)).lineLimit(1)
+    }.frame(width: bw, height: 40).background(fill(b)).cornerRadius(20)
+        .pressScale(0.97).cursor("pointingHand").onTap { emit("pick", b.id) }.accessibility(b.title, role: "button").id("alert.button." + b.id)
+}
+
+ScrollView {
+    VStack(spacing: 0, alignment: .leading) {
+        if title != "" {
+            Text(title).font(size: 15, weight: .medium).color("text").textAlign(.center).lineLimit(2)
+                .frame(width: width - 40).padding(leading: 20, top: 20, bottom: text != "" || count(options) > 0 ? 12 : 20).id("alert.title")
+        }
+        if text != "" {
+            Text(text).font(size: 13).color(title != "" ? "grayText" : "text").textAlign(.center)
+                .frame(width: width - 40).padding(leading: 20, top: title != "" ? 0 : 20, bottom: 20).id("alert.text")
+        }
+        if count(options) > 0 {
+            VStack(spacing: 10, alignment: .leading) {
+                for opt, i in options key i {
+                    HStack(spacing: 10, alignment: .center) {
+                        Checkbox(selected: opt.on, selectedImage: "check", unselectedImage: "icon.chatToggleUnselected")
+                        Text(opt.text).font(size: 13).color("text").lineLimit(2).frame(maxWidth: width - 80)
+                    }.pressOpacity(1).cursor("pointingHand").onTap { emit("toggle", i) }.id("alert.option." + str(i))
+                }
+            }.padding(leading: 20, bottom: 20)
+        }
+        if stacks() {
+            VStack(spacing: 10) {
+                for b in buttons key b.id { AlertButton(b: b, bw: width - 40) }
+            }.padding(leading: 20, bottom: 20)
+        } else {
+            HStack(spacing: 10) {
+                for b in reverse(buttons) key b.id { AlertButton(b: b, bw: count(buttons) == 1 ? width - 40 : floor((width - 50) / 2)) }
+            }.padding(leading: 20, bottom: 20)
+        }
+    }.fillWidth()
+}.fillWidth().fillHeight()

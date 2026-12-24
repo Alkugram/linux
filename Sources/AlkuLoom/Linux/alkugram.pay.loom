@@ -1,0 +1,92 @@
+// The payment card (PaymentDesk): the Mac's stars.purchase.loom with its measures, made for everything that is paid. Beside
+// the amount in its button it always says who gets it and what the balance is. No `returnKey`: Return pays nothing.
+meta presentation = "modal"
+meta width = 340
+meta height = 300
+meta background = "card"
+meta modalBackground = "card"
+
+import alkuPay
+import navigate
+import ui
+
+state p = nil from alkuPay.card()
+
+on primary() { }
+on close() { alkuPay.close() }
+
+component PayClose() {
+    ImageButton(image: "icon.glassClose", width: 36, height: 36, radius: 18, scale: 1.03)
+        .glass(radius: 18)
+        .accessibility(l10n("VoiceOver.Common.Close"), role: "button")
+        .id("pay.close")
+        .onTap { alkuPay.close() }
+}
+
+component PayArt(p) {
+    ZStack {
+        if p.artKind == "media" {
+            Rect().frame(width: 80, height: 80).background("#5c6370").cornerRadius(10)
+            Rect().frame(width: 80, height: 80).particles(style: "spoiler", stationary: true, revealed: false)
+            if p.count > 1 {
+                Text(str(p.count)).font(size: 30, weight: .bold, design: .rounded).color(.white)
+            }
+        } else if p.artKind == "sticker" {
+            Media(p.art).frame(width: 80, height: 80)
+        } else {
+            Image(p.art).frame(width: 80, height: 80).cornerRadius(40)
+        }
+    }.frame(width: 80, height: 80).clip().pixelCenter("round")
+}
+
+FillScreen(bottom: 10) {
+    VStack(spacing: 0) {
+        SectionGap().frame(height: 10)
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) { PayArt(p: p) }.padding(top: 10).fillWidth().pixelCenter("round")
+            PayClose().offset(x: 10, y: -3)
+            if p.balanceLabel != "" {
+                HStack(spacing: 0) {
+                    Spacer()
+                    VStack(spacing: 0, alignment: .trailing) {
+                        Text(p.balanceLabel).font(.body)
+                        Text(spans: [["text": "★", "emoji": p.mark, "size": 13], ["text": " " + p.balance, "size": 13, "weight": "medium"]]).id("pay.balance")
+                    }
+                }.frame(height: 50).padding(trailing: 12).fillWidth().pixelCenter().offsetY(-10)
+            }
+        }.frame(height: 100).fillWidth()
+        Text(p.title).font(size: 14, weight: .medium).textAlign(.center).padding(h: pageInset).fillWidth().id("pay.title")
+        SectionGap().frame(height: 10)
+        Text(spans: p.text).font(.body).textAlign(.center).padding(h: pageInset).fillWidth().id("pay.text")
+        SectionGap().frame(height: 10)
+        HStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(p.avatar).frame(width: 26, height: 26)
+                Text(p.recipient).font(size: 14).lineLimit(1).id("pay.recipient")
+            }.frame(height: 26).frame(maxWidth: 280).padding(trailing: 10).background(.track).cornerRadius(13, curve: "continuous").pixelCenter("round")
+        }.justify(.center).fillWidth().pixelCenter("round")
+        if p.note != "" {
+            SectionGap().frame(height: 10)
+            Text(p.note).font(size: 13).color("red").textAlign(.center).padding(h: pageInset).fillWidth().id("pay.note")
+        }
+        SectionGap().frame(height: 20)
+        ZStack(alignment: .center) {
+            if p.busy {
+                Spinner().frame(width: 20, height: 20).color("accentText").accessibility(l10n("VoiceOver.Common.Loading"))
+            } else {
+                Text(spans: p.mark == "" ?
+                    [["text": p.before + p.number + p.after, "size": 13, "weight": "medium", "color": "accentText"]] :
+                    [["text": p.before, "size": 13, "weight": "medium", "color": "accentText"],
+                     ["text": "★", "emoji": p.mark, "size": 15, "color": "accentText"],
+                     ["text": " " + p.number + p.after, "size": 13, "weight": "medium", "color": "accentText"]]).lineLimit(1).id("pay.amount")
+            }
+        }.frame(width: 300, height: 40).background("accent").cornerRadius(20).pressScale(0.97).cursor("pointingHand")
+            .accessibility(p.label, role: "button").onTap { alkuPay.pay() }.id("pay.button")
+        SectionGap().frame(height: 10)
+        if p.terms != "" {
+            Text(p.terms).font(.caption).color(.listGray).markdown()
+                .textAlign(.center).padding(h: pageInset, v: 3).fillWidth()
+                .onLink { navigate.link(url) }.id("pay.terms")
+        }
+    }
+}.background(.card)
