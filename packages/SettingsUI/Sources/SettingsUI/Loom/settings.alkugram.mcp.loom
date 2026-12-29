@@ -1,0 +1,44 @@
+title "MCP for AI"
+meta analytics = "settings.alkugram.mcp"
+meta host = "SettingsUI.AlkuGramPages"
+
+import alkugram
+import app
+import settings
+import ui
+
+state locale = nil from app.locale()
+state on = nil from settings.get("alkugram.mcpServer")
+state mcp = nil from alkugram.mcp()
+
+func text(en, ru) = startsWith(locale.baseLanguage ?? locale.language ?? "en", "ru") ? ru : en
+func clients() = mcp.clients ?? []
+
+on toggle(id) { settings.set("alkugram.mcpServer", !on) }
+on select(id) {
+    if id == "command" { ui.copy(mcp.command, text("Command copied", "Команда скопирована")) }
+    if id == "clients" {
+        if await ui.confirm(text("Revoke Access", "Отозвать доступ"), text("These programs will have to ask again: " + join(clients(), ", ") + ".", "Этим программам придётся спросить снова: " + join(clients(), ", ") + "."), text("Revoke", "Отозвать"), true) {
+            alkugram.forgetMcpClients()
+        }
+    }
+}
+
+SettingsPage(ready: locale != nil && on != nil && mcp != nil, sections: [
+    ["id": "server", "footer": mcp.error != "" ? "⚠️ " + mcp.error : text("Lets AI tools on this computer (Claude Code, Cursor and others) work with your Telegram. Each program asks for access once, and AlkuGram shows you every change before it is made. Hidden and secret chats and sign-in codes stay closed to them.", "Даёт ИИ-программам на этом компьютере (Claude Code, Cursor и другим) работать с вашим Telegram. Каждая программа один раз просит доступ, а каждое изменение AlkuGram сначала покажет вам. Скрытые и секретные чаты и коды входа для них закрыты.")],
+    ["id": "tools", "hidden": !on, "footer": text("For another program, give it the command after “--” as an MCP server.", "Для другой программы укажите команду после «--» как MCP-сервер.")]
+]) {
+    slot section(s) {
+        if s.id == "server" {
+            Card { SwitchRow(title: text("MCP Server", "MCP-сервер"), on: on == true, id: "server") }
+        } else {
+            Card {
+                SelectorRow(title: text("Copy Command for Claude Code", "Скопировать команду для Claude Code"), value: "", id: "command")
+                if count(clients()) > 0 {
+                    RowSeparator()
+                    SelectorRow(title: text("Programs with Access", "Программы с доступом"), value: str(count(clients())), id: "clients")
+                }
+            }
+        }
+    }
+}

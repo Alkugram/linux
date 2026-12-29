@@ -1,0 +1,192 @@
+title "AlkuGram"
+meta analytics = "settings.alkugram"
+meta backKeyPassThrough = true
+meta swipeBackUsesDistanceThreshold = true
+meta priority = "medium"
+
+import app
+import settings
+import ui
+
+state locale = nil from app.locale()
+state picking = ""
+state spyMode = nil from settings.get("alkugram.spyMode")
+state ghostMode = nil from settings.get("alkugram.ghostMode")
+state alwaysOnline = nil from settings.get("alkugram.alwaysOnline")
+state askSpyStories = nil from settings.get("alkugram.askSpyStories")
+state chatLockInterval = nil from settings.get("alkugram.chatLockInterval")
+state showDeletedMark = nil from settings.get("alkugram.showDeletedMark")
+state showProfileIdRow = nil from settings.get("alkugram.showProfileIdRow")
+state dimDeletedMessages = nil from settings.get("alkugram.dimDeletedMessages")
+state showEditedMark = nil from settings.get("alkugram.showEditedMark")
+state showEditHistory = nil from settings.get("alkugram.showEditHistory")
+state smartEditHistory = nil from settings.get("alkugram.smartEditHistory")
+state trackBotMessages = nil from settings.get("alkugram.trackBotMessages")
+state longTextMode = nil from settings.get("alkugram.longTextMode")
+state repeatSendIntervalMs = nil from settings.get("alkugram.repeatSendIntervalMs")
+state tripleTapEnabled = nil from settings.get("alkugram.tripleTapEnabled")
+state tripleTapPreset = nil from settings.get("alkugram.tripleTapPreset")
+state buttonContextMenu = nil from settings.get("alkugram.buttonContextMenu")
+state disableBotWidgets = nil from settings.get("alkugram.disableBotWidgets")
+state deleteUnreadAfter = nil from settings.get("alkugram.deleteUnreadAfter")
+state mentionInlineBotsLimit = nil from settings.get("alkugram.mentionInlineBotsLimit")
+state unreadButtonMode = nil from settings.get("alkugram.unreadButtonMode")
+state massBlockSkipContacts = nil from settings.get("alkugram.massBlockSkipContacts")
+state massBlockSkipAdmins = nil from settings.get("alkugram.massBlockSkipAdmins")
+state massBlockSkipBots = nil from settings.get("alkugram.massBlockSkipBots")
+state hideAds = nil from settings.get("alkugram.hideAds")
+state ignoreCopyProtection = nil from settings.get("alkugram.ignoreCopyProtection")
+state explorer = nil from settings.get("alkugram.explorer")
+state hideWallet = nil from settings.get("alkugram.hideWallet")
+state transferSpeed = nil from settings.get("alkugram.transferSpeed")
+state voiceAsText = nil from settings.get("alkugram.voiceAsText")
+state showSecondsInTime = nil from settings.get("alkugram.showSecondsInTime")
+state showMessageIds = nil from settings.get("alkugram.showMessageIds")
+state showViewsGain = nil from settings.get("alkugram.showViewsGain")
+state hideAllChatsFolder = nil from settings.get("alkugram.hideAllChatsFolder")
+state hideStories = nil from settings.get("alkugram.hideStories")
+state hideGroupAvatars = nil from settings.get("alkugram.hideGroupAvatars")
+state unreadCountOnAvatars = nil from settings.get("alkugram.unreadCountOnAvatars")
+state hideExpiredSubscriptions = nil from settings.get("alkugram.hideExpiredSubscriptions")
+state showAlkuGramPresence = nil from settings.get("alkugram.showAlkuGramPresence")
+state showAlkBadges = nil from settings.get("alkugram.showAlkBadges")
+state sendStats = nil from settings.get("alkugram.sendStats")
+state sendCrashes = nil from settings.get("alkugram.sendCrashes")
+state checkUpdates = nil from settings.get("alkugram.checkUpdates")
+state hiddenEnabled = nil from settings.get("alkugram.hiddenEnabled")
+state hiddenRevealOnHold = nil from settings.get("alkugram.hiddenRevealOnHold")
+state hiddenMatchCovers = nil from settings.get("alkugram.hiddenMatchCovers")
+state larpOfficialBadge = nil from settings.get("alkugram.larpOfficialBadge")
+state larpBadgeChoice = nil from settings.get("alkugram.larpBadgeChoice")
+state larpPhoneMode = nil from settings.get("alkugram.larpPhoneMode")
+
+/// AlkuGram has two languages of its own: Russian, and English for everyone else.
+func text(en, ru) = startsWith(locale.baseLanguage ?? locale.language ?? "en", "ru") ? ru : en
+
+func chatLockIntervals() = [["id": -1, "title": text("When AlkuGram Goes to the Background", "Когда AlkuGram уходит в фон")], ["id": 0, "title": text("Every Time", "Каждый раз")], ["id": 60, "title": text("After 1 Minute", "Через 1 минуту")], ["id": 300, "title": text("After 5 Minutes", "Через 5 минут")], ["id": 3600, "title": text("After 1 Hour", "Через 1 час")]]
+func longTextModes() = [["id": 0, "title": text("Ask", "Спрашивать")], ["id": 1, "title": text("As .txt File", "Файлом .txt")], ["id": 2, "title": text("Split into Messages", "Разбивать на сообщения")]]
+func repeatIntervals() = [["id": 0, "title": text("No Pause", "Без паузы")], ["id": 500, "title": text("0.5 Seconds", "0,5 секунды")], ["id": 1000, "title": text("1 Second", "1 секунда")], ["id": 2000, "title": text("2 Seconds", "2 секунды")], ["id": 5000, "title": text("5 Seconds", "5 секунд")]]
+func tripleClickOptions() = [["id": 0, "title": "👍 ❤ 🔥"], ["id": 1, "title": "❤"], ["id": 2, "title": "👍"], ["id": 3, "title": "🔥"], ["id": 4, "title": "😁"], ["id": 5, "title": "🤡"], ["id": 6, "title": "💩"], ["id": 7, "title": "🐳"]]
+func deleteUnreadOptions() = [["id": 0, "title": text("Off", "Выкл.")], ["id": 60, "title": text("1 min", "1 мин")], ["id": 300, "title": text("5 min", "5 мин")], ["id": 900, "title": text("15 min", "15 мин")], ["id": 3600, "title": text("1 h", "1 ч")], ["id": 21600, "title": text("6 h", "6 ч")], ["id": 86400, "title": text("24 h", "24 ч")]]
+func inlineBotsOptions() = [["id": 0, "title": text("Don’t Show", "Не показывать")], ["id": 1, "title": "1"], ["id": 3, "title": "3"], ["id": 5, "title": "5"], ["id": 10, "title": "10"]]
+func unreadButtonModes() = [["id": 0, "title": text("Everywhere", "Везде")], ["id": 1, "title": text("Private Chats Only", "Только в личных")], ["id": 2, "title": text("Groups and Channels Only", "Только в группах и каналах")], ["id": 3, "title": text("Off", "Выключена")]]
+func explorers() = [["id": 0, "title": "Tonviewer"], ["id": 1, "title": "Tonscan"], ["id": 2, "title": "gram.org"]]
+func transferSpeeds() = [["id": 0, "title": text("Normal", "Обычная")], ["id": 1, "title": text("Fast", "Быстрая")], ["id": 2, "title": text("Maximum", "Максимальная")]]
+func larpBadges() = [["id": 0, "title": text("None", "Нет")], ["id": 1, "title": text("Choose Emoji…", "Выбрать эмодзи…")]]
+func larpPhones() = [["id": 0, "title": text("Real", "Настоящий")], ["id": 1, "title": text("Hidden", "Скрыть")], ["id": 2, "title": text("Custom…", "Свой номер…")]]
+func chosen(options, value) = find(options, option => option.id == value).title ?? ""
+
+func values() = ["spyMode": spyMode, "ghostMode": ghostMode, "alwaysOnline": alwaysOnline, "askSpyStories": askSpyStories, "showDeletedMark": showDeletedMark, "showProfileIdRow": showProfileIdRow, "dimDeletedMessages": dimDeletedMessages, "showEditedMark": showEditedMark, "showEditHistory": showEditHistory, "smartEditHistory": smartEditHistory, "trackBotMessages": trackBotMessages, "tripleTapEnabled": tripleTapEnabled, "buttonContextMenu": buttonContextMenu, "disableBotWidgets": disableBotWidgets, "massBlockSkipContacts": massBlockSkipContacts, "massBlockSkipAdmins": massBlockSkipAdmins, "massBlockSkipBots": massBlockSkipBots, "hideAds": hideAds, "ignoreCopyProtection": ignoreCopyProtection, "hideWallet": hideWallet, "voiceAsText": voiceAsText, "showSecondsInTime": showSecondsInTime, "showMessageIds": showMessageIds, "showViewsGain": showViewsGain, "hideAllChatsFolder": hideAllChatsFolder, "hideStories": hideStories, "hideGroupAvatars": hideGroupAvatars, "unreadCountOnAvatars": unreadCountOnAvatars, "hideExpiredSubscriptions": hideExpiredSubscriptions, "chatLockInterval": chatLockInterval, "longTextMode": longTextMode, "repeatSendIntervalMs": repeatSendIntervalMs, "tripleTapPreset": tripleTapPreset, "deleteUnreadAfter": deleteUnreadAfter, "mentionInlineBotsLimit": mentionInlineBotsLimit, "unreadButtonMode": unreadButtonMode, "explorer": explorer, "transferSpeed": transferSpeed, "showAlkuGramPresence": showAlkuGramPresence, "showAlkBadges": showAlkBadges, "sendStats": sendStats, "sendCrashes": sendCrashes, "checkUpdates": checkUpdates, "hiddenEnabled": hiddenEnabled, "hiddenRevealOnHold": hiddenRevealOnHold, "hiddenMatchCovers": hiddenMatchCovers, "larpOfficialBadge": larpOfficialBadge, "larpBadgeChoice": larpBadgeChoice, "larpPhoneMode": larpPhoneMode]
+func options(id) = ["chatLockInterval": chatLockIntervals(), "longTextMode": longTextModes(), "repeatSendIntervalMs": repeatIntervals(), "tripleTapPreset": tripleClickOptions(), "deleteUnreadAfter": deleteUnreadOptions(), "mentionInlineBotsLimit": inlineBotsOptions(), "unreadButtonMode": unreadButtonModes(), "explorer": explorers(), "transferSpeed": transferSpeeds(), "larpBadgeChoice": larpBadges(), "larpPhoneMode": larpPhones()][id]
+
+on toggle(id) { settings.set("alkugram." + id, values()[id] != true) }
+on open(id) { ui.push("settings.alkugram." + id) }
+on select(id) {
+    picking = id
+    ui.menu("pick", options(id))
+}
+on pick(value) { settings.set("alkugram." + picking, value) }
+
+component InfoSwitch(r) {
+    Row(id: r.id, height: 52) {
+        RowTitleDesc(title: r.title, desc: r.info, descColor: "secondary").padding(trailing: 18)
+        Spacer()
+        RowSwitch(on: r.on ?? false)
+    }.onTap { emit("toggle", r.id) }
+}
+
+func pageRows(page) = [
+    "privacy": [
+        ["kind": "info", "id": "spyMode", "title": text("Spy Mode", "Spy-режим"), "info": text("Open chats without marking messages as read", "Открывать чаты, не отмечая сообщения прочитанными"), "on": spyMode],
+        ["kind": "info", "id": "ghostMode", "title": text("Ghost Mode", "Режим невидимки"), "info": text("Don’t show “online” — others see “last seen … ago”", "Не показывать «в сети» — видно «был(а) … назад»"), "on": ghostMode],
+        ["kind": "info", "id": "alwaysOnline", "title": text("Always Online", "Всегда в сети"), "info": text("Stay “online” while the app is running, including in background", "Оставаться «в сети», пока приложение работает, в том числе в фоне"), "on": alwaysOnline],
+        ["kind": "info", "id": "askSpyStories", "title": text("Ask Before Stories", "Спрашивать перед историями"), "info": text("Offer Spy Mode before someone else’s stories", "Перед чужими историями предлагать включить Spy-режим"), "on": askSpyStories],
+        ["kind": "selector", "id": "chatLockInterval", "title": text("Locked Chats: Ask Again", "Защищённые чаты: снова спрашивать"), "value": chosen(chatLockIntervals(), chatLockInterval)],
+        ["kind": "info", "id": "showAlkuGramPresence", "title": text("Show That I Use AlkuGram", "Показывать, что я в AlkuGram"), "info": text("Other AlkuGram users see a mark in your profile. Only a hash of your ID goes to the registry", "Другие пользователи AlkuGram увидят пометку в вашем профиле. В реестр уходит только хэш ID"), "on": showAlkuGramPresence]
+    ],
+    "editsAndDeletes": [
+        ["kind": "info", "id": "showDeletedMark", "title": text("🗑 Mark on Deleted", "Значок 🗑 у удалённых"), "info": text("Mark messages the other person deleted", "Отмечать сообщения, которые собеседник удалил"), "on": showDeletedMark],
+        ["kind": "info", "id": "showProfileIdRow", "title": text("ID in Profiles", "ID в профиле"), "info": text("The “ID · DC · registration” row in user profiles", "Строка «ID · DC · регистрация» в профилях пользователей"), "on": showProfileIdRow],
+        ["kind": "info", "id": "dimDeletedMessages", "title": text("Dim Deleted Messages", "Полупрозрачные удалённые"), "info": text("Draw deleted messages dimmed", "Рисовать удалённые сообщения приглушённо"), "on": dimDeletedMessages],
+        ["kind": "info", "id": "showEditedMark", "title": text("✏️ Mark on Edited", "Значок ✏️ у изменённых"), "info": text("Mark edited messages with an icon", "Отмечать изменённые сообщения значком"), "on": showEditedMark],
+        ["kind": "info", "id": "showEditHistory", "title": text("Edit History", "История правок"), "info": text("Show previous versions of the text crossed out", "Показывать прежние версии текста зачёркнутыми"), "on": showEditHistory],
+        ["kind": "info", "id": "smartEditHistory", "title": text("Smart Edit History", "Смарт-редактирование"), "info": text("Latest edit only: removed words are crossed out right in the text, new ones are highlighted", "Только последняя правка: удалённые слова зачёркнуты прямо в тексте, новые выделены цветом"), "on": smartEditHistory, "hidden": showEditHistory != true],
+        ["kind": "info", "id": "trackBotMessages", "title": text("Bot Edits and Deletions", "Правки и удаления у ботов"), "info": text("Keep edit history and deleted messages of bots", "Сохранять историю правок и удалённые сообщения ботов"), "on": trackBotMessages]
+    ],
+    "chats": [
+        ["kind": "selector", "id": "longTextMode", "title": text("Text over 4096", "Текст длиннее 4096"), "value": chosen(longTextModes(), longTextMode)],
+        ["kind": "selector", "id": "repeatSendIntervalMs", "title": text("Pause When Sending Several Times", "Пауза при повторной отправке"), "value": chosen(repeatIntervals(), repeatSendIntervalMs)],
+        ["kind": "info", "id": "tripleTapEnabled", "title": text("Triple-Click Reactions", "Реакции тройным кликом"), "info": text("A triple click on a message sets the chosen reactions", "Тройной клик по сообщению ставит выбранные реакции"), "on": tripleTapEnabled],
+        ["kind": "selector", "id": "tripleTapPreset", "title": text("Triple-Click Reactions Set", "Реакции тройного клика"), "value": chosen(tripleClickOptions(), tripleTapPreset)],
+        ["kind": "info", "id": "buttonContextMenu", "title": text("Bot Button Menu", "Меню у кнопок ботов"), "info": text("Right-click a bot button to copy its text, link or data", "Правый клик по кнопке бота: скопировать текст, ссылку или данные"), "on": buttonContextMenu],
+        ["kind": "info", "id": "disableBotWidgets", "title": text("Disable Bot Widgets", "Отключить виджеты ботов"), "info": text("Widget messages show as unsupported", "Сообщения-виджеты показываются как неподдерживаемые"), "on": disableBotWidgets],
+        ["kind": "selector", "id": "deleteUnreadAfter", "title": text("Delete Unread", "Удалять непрочитанные"), "value": chosen(deleteUnreadOptions(), deleteUnreadAfter)],
+        ["kind": "selector", "id": "mentionInlineBotsLimit", "title": text("Inline Bots When Typing @", "Инлайн-боты при вводе @"), "value": chosen(inlineBotsOptions(), mentionInlineBotsLimit)],
+        ["kind": "selector", "id": "unreadButtonMode", "title": text("“Back to Unread” Button", "Кнопка «к непрочитанному»"), "value": chosen(unreadButtonModes(), unreadButtonMode)],
+        ["kind": "info", "id": "massBlockSkipContacts", "title": text("“Block All”: Skip Contacts", "«Заблокировать всех»: не трогать контакты"), "info": text("Your contacts stay unblocked. The item is in a group’s or channel’s “…” menu", "Люди из ваших контактов остаются незаблокированными. Сам пункт — в меню «…» группы или канала"), "on": massBlockSkipContacts],
+        ["kind": "info", "id": "massBlockSkipAdmins", "title": text("“Block All”: Skip Admins", "«Заблокировать всех»: не трогать админов"), "info": text("The chat’s owner and admins stay unblocked", "Владелец и администраторы чата остаются незаблокированными"), "on": massBlockSkipAdmins],
+        ["kind": "info", "id": "massBlockSkipBots", "title": text("“Block All”: Skip Bots", "«Заблокировать всех»: не трогать ботов"), "info": text("Bots in the chat stay unblocked", "Боты в чате остаются незаблокированными"), "on": massBlockSkipBots],
+        ["kind": "info", "id": "hideAds", "title": text("Disable Ads", "Отключить рекламу"), "info": text("Sponsored messages in channels — even without Premium", "Спонсорские сообщения в каналах — даже без Premium"), "on": hideAds],
+        ["kind": "info", "id": "ignoreCopyProtection", "title": text("Save in Protected Chats", "Сохранение в защищённых чатах"), "info": text("Download files, copy text and take screenshots where that is restricted. Secret chats stay protected", "Скачивание файлов, копирование текста и скриншоты там, где это запрещено. Секретные чаты остаются защищёнными"), "on": ignoreCopyProtection]
+    ],
+    "wallet": [
+        ["kind": "selector", "id": "explorer", "title": text("TON Explorer", "Обозреватель TON"), "value": chosen(explorers(), explorer)],
+        ["kind": "info", "id": "hideWallet", "title": text("Hide Wallet", "Скрыть Wallet"), "info": text("Remove the @wallet mini app from Settings. The built-in wallet stays", "Убрать мини-приложение @wallet из настроек. Встроенный кошелёк остаётся"), "on": hideWallet]
+    ],
+    "media": [
+        ["kind": "selector", "id": "transferSpeed", "title": text("Transfer Speed", "Скорость загрузки"), "value": chosen(transferSpeeds(), transferSpeed)],
+        ["kind": "info", "id": "voiceAsText", "title": text("Voice Messages as Text", "Голосовые как текст"), "info": text("An incoming voice message shows its transcript right away. New transcripts need Premium or on-device transcription", "Входящее голосовое сразу показывает расшифровку. Новая расшифровка — с Premium или когда включена расшифровка на устройстве"), "on": voiceAsText]
+    ],
+    "appearance": [
+        ["kind": "info", "id": "showSecondsInTime", "title": text("Seconds in Time", "Секунды во времени"), "info": text("Message time down to the second", "Время сообщений с точностью до секунды"), "on": showSecondsInTime],
+        ["kind": "info", "id": "showMessageIds", "title": text("Message IDs", "ID сообщений"), "info": text("Message number next to the time, e.g. “#1234 · 21:08”", "Номер сообщения рядом со временем, например «#1234 · 21:08»"), "on": showMessageIds],
+        ["kind": "info", "id": "showViewsGain", "title": text("Views Gained", "Прирост просмотров"), "info": text("On posts of your channels: views gained over the last day, e.g. “1.2K (+340)”", "У постов своих каналов — сколько просмотров прибавилось за сутки, например «1,2K (+340)»"), "on": showViewsGain],
+        ["kind": "info", "id": "hideAllChatsFolder", "title": text("Hide “All Chats” Folder", "Скрыть папку «Все чаты»"), "info": text("With folders of your own, the leftmost one opens first", "Если есть свои папки, первой открывается левая из них"), "on": hideAllChatsFolder],
+        ["kind": "info", "id": "hideStories", "title": text("Hide Stories", "Скрыть истории"), "info": text("Remove stories above the chat list. Applies after a restart", "Убрать истории над списком чатов. Применяется после перезапуска"), "on": hideStories],
+        ["kind": "info", "id": "hideGroupAvatars", "title": text("Hide Avatars in Groups", "Скрыть аватарки в группах"), "info": text("No sender avatars beside messages. Applies when a chat is opened", "Без аватарок отправителей рядом с сообщениями. Применяется при открытии чата"), "on": hideGroupAvatars],
+        ["kind": "info", "id": "unreadCountOnAvatars", "title": text("Unread Count on Avatars", "Непрочитанные на аватарках"), "info": text("In groups, the author’s avatar shows how many unread messages you have from them in private", "В группах на аватарке автора — сколько непрочитанных в личке с ним"), "on": unreadCountOnAvatars],
+        ["kind": "info", "id": "hideExpiredSubscriptions", "title": text("Hide Expired Subscriptions", "Скрыть истёкшие подписки"), "info": text("In the Stars subscriptions list", "В списке подписок Stars"), "on": hideExpiredSubscriptions]
+    ],
+    "hidden": [
+        ["kind": "info", "id": "hiddenEnabled", "title": text("Hidden Messages", "Скрытые сообщения"), "info": text("Lets others write to you so. Your public key goes to the AlkuGram key directory", "Чтобы вам могли так написать, открытый ключ публикуется в каталоге AlkuGram"), "on": hiddenEnabled],
+        ["kind": "info", "id": "hiddenRevealOnHold", "title": text("Blur Hidden Text", "Размывать скрытый текст"), "info": text("Hidden text stays under a spoiler until you click it", "Скрытый текст показывается под спойлером, пока на него не нажмёте"), "on": hiddenRevealOnHold],
+        ["kind": "info", "id": "hiddenMatchCovers", "title": text("Covers That Fit", "Обложка по смыслу"), "info": text("The cover follows the mood of the text: a question, a greeting, thanks", "Обложка подбирается под настроение текста: вопрос, приветствие, благодарность"), "on": hiddenMatchCovers]
+    ],
+    "larp": [
+        ["kind": "info", "id": "larpOfficialBadge", "title": text("Verified Badge", "Галочка верификации"), "info": text("A blue check next to your name", "Синяя галочка у своего имени"), "on": larpOfficialBadge],
+        ["kind": "selector", "id": "larpBadgeChoice", "title": text("Bot Verification Badge", "Значок верификации от бота"), "value": chosen(larpBadges(), larpBadgeChoice)],
+        ["kind": "selector", "id": "larpPhoneMode", "title": text("Phone Number", "Номер телефона"), "value": chosen(larpPhones(), larpPhoneMode)]
+    ],
+    "service": [
+        ["kind": "info", "id": "checkUpdates", "title": text("Check for Updates", "Проверять обновления"), "info": text("AlkuGram tells you about a new version", "AlkuGram сообщит о новой версии"), "on": checkUpdates],
+        ["kind": "info", "id": "showAlkBadges", "title": text("Alk Badges", "Значки Alk"), "info": text("Mark profiles of people who use AlkuGram", "Отмечать профили тех, кто пользуется AlkuGram"), "on": showAlkBadges],
+        ["kind": "info", "id": "sendStats", "title": text("Send Statistics", "Отправлять статистику"), "info": text("A random number, version, system, language and how many accounts are open", "Случайный номер, версия, система, язык и число открытых аккаунтов"), "on": sendStats],
+        ["kind": "info", "id": "sendCrashes", "title": text("Send Crash Reports", "Отправлять отчёты о сбоях"), "info": text("Where the program stopped, with the version and system", "Место сбоя в программе, версия и система"), "on": sendCrashes]
+    ],
+    "tools": [
+        ["kind": "link", "id": "plugins", "title": text("Plugins", "Плагины")],
+        ["kind": "link", "id": "mcp", "title": text("MCP for AI", "MCP для ИИ")]
+    ]
+][page]
+
+SettingsPage(ready: locale != nil, sections: [
+    ["id": "privacy", "header": text("Privacy", "Конфиденциальность"), "footer": text("Settings are stored only on this device. Sending your own message to a chat still marks it as read on the server.", "Настройки хранятся только на этом устройстве. Отправка своего сообщения в чат по-прежнему отмечает его прочитанным на сервере.")],
+    ["id": "editsAndDeletes", "header": text("Deleted and Edited", "Удалённые и изменённые"), "footer": text("Deleted messages and earlier versions are kept only on this device, for what AlkuGram has seen.", "Удалённые и прежние версии сообщений сохраняются только на этом устройстве, пока AlkuGram их видел.")],
+    ["id": "chats", "header": text("Chats", "Чаты"), "footer": text("“Send Several Times” is in the send button’s menu (right-click). “Delete Unread” deletes your private messages for everyone if they stay unread for the chosen time; it works while AlkuGram is open.", "«Отправить несколько раз» — в меню кнопки отправки (правый клик). «Удалять непрочитанные» удаляет у всех ваши сообщения в личке, если собеседник не прочитал их за выбранное время; работает, пока AlkuGram открыт.")],
+    ["id": "wallet", "header": text("Wallet", "Кошелёк"), "footer": text("gram.org address and transaction links open in the chosen explorer.", "Ссылки на адреса и транзакции gram.org открываются в выбранном обозревателе.")],
+    ["id": "media", "header": text("Media and Sound", "Медиа и звук"), "footer": text("If Telegram’s server starts limiting transfers, the speed drops one step automatically.", "Если сервер Telegram начнёт ограничивать загрузку, скорость автоматически снизится на ступень.")],
+    ["id": "appearance", "header": text("Appearance", "Оформление")],
+    ["id": "hidden", "header": text("Hidden Messages", "Скрытые сообщения"), "footer": text("Turn it on in a chat’s “…” menu. The text is sealed for the other side’s devices and yours; everyone else sees a cover such as “ok”.", "Включается в меню «…» чата. Текст шифруется для устройств собеседника и ваших, остальные видят обложку вроде «ок».")],
+    ["id": "larp", "header": text("LARP", "LARP"), "footer": text("Only what you see on this device changes. Everyone else sees the real profile.", "Меняется только то, что видите вы на этом устройстве. Остальные видят настоящий профиль.")],
+    ["id": "tools", "header": text("Plugins and AI", "Плагины и ИИ")],
+    ["id": "service", "header": text("AlkuGram Service", "Сервис AlkuGram"), "footer": text("Statistics and crash reports hold no messages, chats, names or numbers.", "В статистике и отчётах о сбоях нет сообщений, чатов, имён и номеров.")]
+]) {
+    slot section(s) {
+        Card {
+            for r, i in filter(pageRows(s.id), row => row.hidden != true) key r.id {
+                if i > 0 { RowSeparator() }
+                if r.kind == "info" { InfoSwitch(r: r) } else if r.kind == "link" { LinkRow(title: r.title, id: r.id) } else { SelectorRow(title: r.title, value: r.value, id: r.id) }
+            }
+        }
+    }
+}

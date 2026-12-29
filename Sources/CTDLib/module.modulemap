@@ -1,5 +1,0 @@
-module CTDLib [system] {
-    header "shim.h"
-    link "tdjson"
-    export *
-}

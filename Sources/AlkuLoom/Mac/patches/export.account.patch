@@ -1,9 +1,0 @@
---- a/Loom/export.account.loom
-+++ b/Loom/export.account.loom
-@@ -190,5 +190,5 @@
-     Card {
-         SwitchRow(title: l10n("EncryptedExport.EncryptExport"), on: encrypted, id: "encrypted").onTap { encrypted = !encrypted }
-     }
--    Footer(text: l10n(encrypted ? "EncryptedExport.EncryptedDescription" : "EncryptedExport.RegularDescription"))
-+    Footer(text: l10n(encrypted ? "AlkuGram.Export.Encrypted" : "AlkuGram.Export.Plain"))
- }

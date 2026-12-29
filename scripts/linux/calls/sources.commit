@@ -1,9 +1,0 @@
-# name  path under ~/AlkuGram-macOS/submodules  git repository  commit  (scripts/linux/build-calls.sh)
-tg_owt     .                      tg_owt                                    7ab5f5ff245cdbe4f1786067acfdd693eb085a53
-tgcalls    .                      tgcalls                                   55fad0c0fb4976942fa2cf89ce1d8936ead05ad9
-libvpx     .                      telegram-ios/third-party/libvpx/libvpx    83cecfe89e44e098c894674009aae53742143978
-dav1d      .                      telegram-ios/third-party/dav1d/dav1d      330e20672e85f9de1678dccd6957845898ef57a1
-boringssl  third-party/boringssl  telegram-ios                              7b6edc94d8668e39b463136fabc0dc1ba90250ff
-openh264   third-party/openh264   telegram-ios                              7b6edc94d8668e39b463136fabc0dc1ba90250ff
-rnnoise    third-party/rnnoise    telegram-ios                              7b6edc94d8668e39b463136fabc0dc1ba90250ff
-opus       third-party/opus       telegram-ios                              7b6edc94d8668e39b463136fabc0dc1ba90250ff

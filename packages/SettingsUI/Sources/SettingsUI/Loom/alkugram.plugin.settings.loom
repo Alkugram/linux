@@ -1,0 +1,51 @@
+title "Plugin Settings"
+meta presentation = "modal"
+meta closeButton = true
+meta analytics = "alkugram.plugin.settings"
+
+import alkugram
+import ui
+
+state id = ""
+state name = ""
+state rows = nil from alkugram.pluginRows(id)
+
+func row(key) = find(rows ?? [], row => row.id == key)
+
+on toggle(key) { alkugram.tapPlugin(id, row(key).index, row(key).on != true) }
+on select(key) {
+    let items = row(key).items
+    let picked = await ui.menu(map(items, (item, index) => ["id": index, "title": item]))
+    if picked != nil { alkugram.tapPlugin(id, row(key).index, picked) }
+}
+on open(key) {
+    let tapped = row(key)
+    if tapped.kind == "button" {
+        alkugram.tapPlugin(id, tapped.index, nil)
+    } else {
+        let answer = await ui.ask(["title": tapped.title, "text": tapped.info, "field": ["placeholder": tapped.title, "text": tapped.value, "limit": 4096]])
+        if answer.ok { alkugram.tapPlugin(id, tapped.index, answer.text) }
+    }
+}
+
+ScrollView {
+    VStack(spacing: 0, alignment: .leading) {
+        SectionGap()
+        Header(text: name)
+        for r in slice(rows ?? [], 0, 100) key r.id {
+            if r.kind == "header" { Header(text: r.title) }
+            else if r.kind == "footer" || r.kind == "text" { Footer(text: r.info == "" ? r.title : r.title + "\n" + r.info) }
+            else {
+                Card {
+                    if r.kind == "switch" { SwitchRow(title: r.title, on: r.on, id: r.id) }
+                    else if r.kind == "choice" { SelectorRow(title: r.title, value: r.value, id: r.id) }
+                    else if r.kind == "input" { Row(id: r.id) { RowTitle(text: r.title); Spacer(); RowValue(text: r.value).lineLimit(1).padding(leading: 16); RowNext() } }
+                    else { ActionRow(title: r.title, id: r.id) }
+                }
+                if r.info != "" && r.kind != "input" { Footer(text: r.info) }
+            }
+        }
+        if rows != nil && count(rows) == 0 { Footer(text: "—") }
+        SectionGap()
+    }
+}

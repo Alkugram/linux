@@ -1,0 +1,35 @@
+test "A right passcode opens and a wrong one stays" {
+    handle("input", args: ["current", 4])
+    handle("primary")
+    handle("primary")
+    expectCall("passcodeSettings.verifyCurrent", args: ["verified"], count: 1)
+    handle("verified", args: [false])
+    expect(wrong && !checking && element("wrong").text == "Wrong passcode")
+    expectCall("ui.done", count: 0)
+    handle("input", args: ["current", 5])
+    expect(!wrong)
+    handle("primary")
+    handle("verified", args: [true])
+    expectCall("ui.done", args: [true], count: 1)
+}
+
+test "An empty passcode is not sent" {
+    handle("primary")
+    expectCall("passcodeSettings.verifyCurrent", count: 0)
+    expectCall("ui.shake", count: 1)
+}
+
+test "Cancel answers once" {
+    handle("cancel")
+    handle("unlocked")
+    expectCall("ui.done", args: [false], count: 1)
+}
+
+test "A fingerprint alone has no passcode field" {
+    scenario("fingerprint")
+    expect(!element("current").exists && element("fingerprint").exists)
+    handle("primary")
+    expectCall("passcodeSettings.verifyCurrent", count: 0)
+    handle("unlocked")
+    expectCall("ui.done", args: [true], count: 1)
+}

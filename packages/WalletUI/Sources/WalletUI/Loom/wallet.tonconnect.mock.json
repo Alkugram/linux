@@ -1,0 +1,181 @@
+{
+  "height": 760,
+  "scenarios": {
+    "assets": {
+      "state": {
+        "data": {
+          "ready": true,
+          "kind": "operation",
+          "applicationName": "Example dApp",
+          "domain": "app.example",
+          "iconVersion": 0,
+          "iconLoaded": false,
+          "feeNanograms": "3000000",
+          "walletAddress": "UQwallet",
+          "inputOpen": true,
+          "processing": false,
+          "messages": [
+            {
+              "id": "m0",
+              "destination": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "rawDestination": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "amountNanograms": "50000000",
+              "payloadKind": "raw",
+              "payload": "BOC"
+            }
+          ],
+          "assets": [
+            {
+              "kind": "jetton",
+              "amount": "2500000000000",
+              "address": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "key": "0:11",
+              "recipient": "UQB6kqPIEkptUSYZl2Wggz9021110iU0Z2KAPu7hF6WA4PBP"
+            },
+            {
+              "kind": "nft",
+              "amount": null,
+              "address": "EQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIoSp",
+              "key": "0:22",
+              "recipient": "UQB6kqPIEkptUSYZl2Wggz9021110iU0Z2KAPu7hF6WA4PBP"
+            },
+            {
+              "kind": "burn",
+              "amount": "5",
+              "address": "EQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM1po",
+              "key": "0:33",
+              "recipient": null
+            },
+            {
+              "kind": "call",
+              "address": "EQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM1po",
+              "key": "0:33",
+              "recipient": null,
+              "opcode": 3735928559
+            },
+            {
+              "kind": "deploy",
+              "address": "EQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM1po",
+              "key": "0:33",
+              "recipient": null
+            }
+          ]
+        }
+      }
+    },
+    "namedAssets": {
+      "state": {
+        "data": {
+          "ready": true,
+          "kind": "operation",
+          "applicationName": "Example dApp",
+          "domain": "app.example",
+          "iconVersion": 0,
+          "iconLoaded": false,
+          "feeNanograms": "3000000",
+          "walletAddress": "UQwallet",
+          "inputOpen": true,
+          "processing": false,
+          "messages": [
+            {
+              "id": "m0",
+              "destination": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "rawDestination": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "amountNanograms": "50000000",
+              "payloadKind": "raw",
+              "payload": "BOC"
+            }
+          ],
+          "assets": [
+            {
+              "kind": "jetton",
+              "amount": "2500000000000",
+              "address": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "key": "0:11",
+              "recipient": "UQB6kqPIEkptUSYZl2Wggz9021110iU0Z2KAPu7hF6WA4PBP"
+            },
+            {
+              "kind": "nft",
+              "amount": null,
+              "address": "EQAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIoSp",
+              "key": "0:22",
+              "recipient": "UQB6kqPIEkptUSYZl2Wggz9021110iU0Z2KAPu7hF6WA4PBP"
+            },
+            {
+              "kind": "burn",
+              "amount": "5",
+              "address": "EQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM1po",
+              "key": "0:33",
+              "recipient": null
+            },
+            {
+              "kind": "call",
+              "address": "EQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM1po",
+              "key": "0:33",
+              "recipient": null,
+              "opcode": 3735928559
+            },
+            {
+              "kind": "deploy",
+              "address": "EQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM1po",
+              "key": "0:33",
+              "recipient": null
+            }
+          ]
+        },
+        "names": {
+          "jettons": {
+            "0:11": {
+              "symbol": "USD₮",
+              "decimals": 6,
+              "verified": true
+            },
+            "0:33": {
+              "symbol": "FAKE",
+              "decimals": 0,
+              "verified": false
+            }
+          },
+          "nfts": {
+            "0:22": "Cat #1 · Cats"
+          }
+        }
+      }
+    },
+    "contractCall": {
+      "state": {
+        "data": {
+          "ready": true,
+          "kind": "operation",
+          "applicationName": "Example dApp",
+          "domain": "app.example",
+          "iconVersion": 0,
+          "iconLoaded": false,
+          "feeNanograms": "3000000",
+          "walletAddress": "UQwallet",
+          "inputOpen": true,
+          "processing": false,
+          "messages": [
+            {
+              "id": "m0",
+              "destination": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "rawDestination": "EQAREREREREREREREREREREREREREREREREREREREREREeYT",
+              "amountNanograms": "50000000",
+              "payloadKind": "raw",
+              "payload": "BOC"
+            }
+          ],
+          "assets": [
+            {
+              "kind": "call",
+              "address": "EQAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM1po",
+              "key": "0:33",
+              "recipient": null,
+              "opcode": 3735928559
+            }
+          ]
+        }
+      }
+    }
+  }
+}

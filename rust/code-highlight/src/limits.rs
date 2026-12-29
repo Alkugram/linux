@@ -1,0 +1,82 @@
+use std::ops::Range;
+
+use crate::kind::TokenKind;
+use crate::languages::SUPPORTED;
+
+pub const MAXIMUM_CODE_BYTES: usize = 64 * 1024;
+pub const MAXIMUM_SPANS: usize = 16 * 1024;
+pub const MAXIMUM_REPLY_BYTES: usize = MAXIMUM_SPANS * 12;
+pub const MAXIMUM_REQUEST_BYTES: usize = MAXIMUM_CODE_BYTES + 69;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub range: Range<usize>,
+    pub kind: TokenKind,
+}
+
+pub fn normalized_language(language: &str) -> Option<String> {
+    if language.is_empty() || language.len() > 64 {
+        return None;
+    }
+    let normalized = language.to_lowercase();
+    let label = normalized.strip_prefix("diff-");
+    let name = label.unwrap_or(&normalized);
+    let grammar = match name {
+        "c++" => "cpp",
+        "c#" => "csharp",
+        "f#" => "fsharp",
+        label => label,
+    };
+    SUPPORTED.binary_search(&grammar).ok()?;
+    if grammar == name {
+        return Some(normalized);
+    }
+    Some(if label.is_some() { format!("diff-{grammar}") } else { grammar.to_owned() })
+}
+
+fn rows(reply: &[u8], code: &str) -> Option<impl ExactSizeIterator<Item = Option<Span>>> {
+    let (rows, []) = reply.as_chunks::<12>() else { return None };
+    if reply.len() > MAXIMUM_REPLY_BYTES || code.len() > MAXIMUM_CODE_BYTES {
+        return None;
+    }
+    let word = |row: &[u8; 12], place: usize| u32::from_le_bytes([row[place], row[place + 1], row[place + 2], row[place + 3]]);
+    Some(rows.iter().map(move |row| {
+        let (start, length) = (word(row, 0) as usize, word(row, 4) as usize);
+        Some(Span { range: start..start.checked_add(length)?, kind: TokenKind::from_raw(word(row, 8))? })
+    }))
+}
+
+pub fn check_reply(reply: &[u8], code: &str) -> bool {
+    let Some(spans) = rows(reply, code) else { return false };
+    are_valid_ranges(code, spans.map(|span| span.map_or(0..0, |span| span.range)))
+}
+
+pub fn decode(reply: &[u8], code: &str) -> Option<Vec<Span>> {
+    let spans: Vec<Span> = rows(reply, code)?.collect::<Option<_>>()?;
+    are_valid_ranges(code, spans.iter().map(|span| span.range.clone())).then_some(spans)
+}
+
+pub fn are_valid_ranges(code: &str, ranges: impl ExactSizeIterator<Item = Range<usize>>) -> bool {
+    if ranges.len() > MAXIMUM_SPANS {
+        return false;
+    }
+    let ascii = code.is_ascii();
+    let mut characters = code.chars();
+    let mut reached = 0;
+    let mut reach = |end: usize| {
+        if ascii {
+            return end <= code.len();
+        }
+        while reached < end {
+            let Some(character) = characters.next() else { return false };
+            reached += character.len_utf16();
+        }
+        reached == end
+    };
+    let mut previous = 0;
+    ranges.into_iter().all(|range| {
+        let is_valid = range.start >= previous && range.start < range.end && reach(range.start) && reach(range.end);
+        previous = range.end;
+        is_valid
+    })
+}

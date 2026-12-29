@@ -1,3 +1,0 @@
-module CGtkFlags [system] {
-    header "shim.h"
-}

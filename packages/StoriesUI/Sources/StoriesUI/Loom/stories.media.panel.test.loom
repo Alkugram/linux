@@ -1,0 +1,34 @@
+test "pin counts only stories newly added to the top" {
+    set(data: [...data, "pinnedIds": [1], "pinLimit": 3], panel: [...panel, "selection": [1, 2]])
+    handle("pinSelection")
+    expect(pinCount == 1)
+    expectCall("stories.mediaSetPinned", args: ["pinned", [1, 2], [1, 2]], count: 1)
+    set(panel: [...panel, "selection": [1]])
+    handle("pinSelection")
+    expectCall("stories.mediaSetPinned", count: 1)
+}
+
+test "Busy archive button ignores a duplicate tap" {
+    scenario("pending")
+    tap("archive")
+    expectCall("stories.mediaArchiveSelected", count: 0)
+}
+
+test "The panel leaves when the selection empties and comes back with it" {
+    scenario("done")
+    expect(element("panel").exists)
+    expect(element("archive").visible)
+    set(panel: ["selection": [], "onStage": true, "ink": "text", "archived": false])
+    expect(!element("panel").exists)
+    set(panel: ["selection": [2], "onStage": true, "ink": "text", "archived": false])
+    expect(element("panel").exists)
+}
+
+test "The archive selection has no pin button" {
+    scenario("done")
+    expect(element("pin").exists)
+    set(panel: ["selection": [2], "onStage": true, "ink": "text", "archived": true])
+    expect(!element("pin").exists)
+    expect(element("archive").exists)
+    expect(element("delete").exists)
+}

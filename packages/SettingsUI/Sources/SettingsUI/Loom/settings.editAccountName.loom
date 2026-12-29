@@ -1,0 +1,71 @@
+meta presentation = "modal"
+meta header = false
+meta width = 400
+meta height = 270
+meta size = "fixed"
+meta background = "card"
+meta modalBackground = "card"
+meta structuralAnimation = 0
+meta returnKey = "primary"
+meta focusState = "focused"
+
+import account
+import time
+import typedName from "telegram:typedName"
+import ui
+import "telegram:refusals"
+
+state firstName = ""
+state lastName = ""
+state first = ""
+state last = ""
+state saving = false
+state invalid = false
+state focused = ""
+state opened = false
+state unsaved = false from ui.unsaved(hasDraft())
+
+func hasDraft() = opened && typedName.person(first, last) != typedName.person(firstName, lastName)
+
+on appear() {
+    first = firstName
+    last = lastName
+    opened = true
+}
+on appeared() { ui.focus("firstName") }
+on cancel() { if !saving { ui.done() } }
+on primary() {
+    if saving { return }
+    let name = typedName.person(first, last)
+    invalid = name.first == ""
+    if invalid { ui.focus("firstName"); return }
+    let original = typedName.person(firstName, lastName)
+    if name == original { ui.done(); return }
+    let lastChanged = name.last != original.last || trim(first) == ""
+    saving = true
+    var reply = nil
+    try {
+        reply = await race(account.updateProfile(name.first != original.first ? name.first : nil, lastChanged ? name.last : nil, nil), time.sleep(saveReplyTimeout))
+    } catch err { reply = err }
+    let outcome = saveReplyOutcome(reply)
+    if outcome.saved {
+        ui.done(["firstName": name.first, "lastName": name.last])
+    } else {
+        saving = false
+        if outcome.showError { ui.alert(l10n("UnknownError")) }
+    }
+}
+
+ProfileNameDialog(title: l10n("EditAccount.NameTitle"),
+                  labels: ["firstName": l10n("ContactEditor.FirstName"), "lastName": l10n("ContactEditor.LastName")],
+                  focused: focused, filled: ["firstName": first != "", "lastName": last != ""], invalid: invalid, saving: saving) {
+    slot field(id, size) {
+        if id == "firstName" {
+            TextInput(size: size, text: $first, fill: "#00000000").limit(typedName.personLimit()).id("firstName").fillWidth().disabled(saving)
+                .onChange { invalid = false }.onTap { ui.focus("lastName") }
+        } else {
+            TextInput(size: size, text: $last, fill: "#00000000").limit(typedName.personLimit()).id("lastName").fillWidth().disabled(saving)
+                .onChange { invalid = false }.onTap { emit("primary") }
+        }
+    }
+}

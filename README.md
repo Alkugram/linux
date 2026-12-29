@@ -1,55 +1,29 @@
 # AlkuGram для Linux
 
-Неофициальный клиент Telegram для Linux с функциями AlkuGram. Интерфейс как у [AlkuGram для Mac](https://github.com/Alkugram/macos). Сайт: [alkugram.lol](https://alkugram.lol). Другие версии: [iPhone](https://github.com/Alkugram/ios), [Android](https://github.com/Alkugram/android), [Mac](https://github.com/Alkugram/macos).
+Неофициальный клиент Telegram для Linux с функциями AlkuGram и кошельком. Сделан на [Telegram for macOS, Linux and Windows](https://github.com/TelegramMessenger/telegram-macos) и [Loom](https://github.com/TelegramMessenger/Loom). Сайт: [alkugram.lol](https://alkugram.lol). Другие версии: [iPhone](https://github.com/Alkugram/ios), [Android](https://github.com/Alkugram/android), [Mac](https://github.com/Alkugram/macos).
 
 Это бета. Нашли баг: напишите в [Issues](https://github.com/Alkugram/linux/issues) или в комментариях [@alkugram](https://t.me/alkugram). Приложите скриншот, версию системы и что вы нажали перед этим.
 
 ## Скачать
 
-Файлы лежат в [последнем выпуске](https://github.com/Alkugram/linux/releases/latest).
+Файлы лежат в [выпусках](https://github.com/Alkugram/linux/releases).
 
-| Система | Обычный компьютер (x86_64) | ARM |
-| --- | --- | --- |
-| Ubuntu 24.04 | `alkugram_13.5_amd64.deb` | `alkugram_13.5_arm64.deb` |
-| Другие системы | `alkugram-13.5-linux-x86_64.tar.gz` | `alkugram-13.5-linux-aarch64.tar.gz` |
+- **Ubuntu 22.04 и новее:** `.deb`, команда `sudo apt install ./имя_файла.deb`.
+- **Другие системы:** распакуйте `.tar.gz` и запустите `Telegram`. Ярлык в меню добавляет `add-to-menu` из той же папки.
+- **ARM:** пока есть только [первая бета 13.5](https://github.com/Alkugram/linux/releases/tag/v13.5-build1) на прошлой основе.
 
-`.deb` ставится командой `sudo apt install ./alkugram_13.5_amd64.deb`. Архив достаточно распаковать и запустить `bin/alkugram`; ему нужны glibc 2.38 и GTK 4.14 или новее.
+Нужны драйвер Vulkan и связка ключей рабочего стола (GNOME Keyring или KWallet): в ней лежат ключи базы и кошелька.
 
 ## Сборка
 
-Нужен Docker на Linux или macOS. Всё собирается в контейнере, образ создаётся при первом запуске.
+Порядок сборки описан в [packages/TelegramHost](packages/TelegramHost/README.md), наши правки движка и Loom и образ с нужными программами в [tools/alkugram](tools/alkugram/README.md). Пакет собирают `tools/package-app/package.py` и `tools/alkugram/make-deb.sh`.
 
-```sh
-git clone https://github.com/Alkugram/linux.git
-cd linux
-scripts/linux/run.sh 'scripts/linux/build-tdlib.sh'                 # TDLib, один раз
-scripts/linux/run.sh 'scripts/linux/build.sh'                       # клиент
-scripts/linux/run.sh 'dbus-run-session -- scripts/linux/test.sh'    # тесты
-scripts/linux/package.sh build pack                                 # .deb и архив в dist/
-```
+Ключей в исходниках нет. Получите свои [api_id и api_hash](https://core.telegram.org/api/obtaining_api_id).
 
-Ключей в исходниках нет. Получите свои [api_id и api_hash](https://core.telegram.org/api/obtaining_api_id) и положите в `~/.config/AlkuGram/api.json`:
+## Прошлая версия
 
-```json
-{"api_id": 12345, "api_hash": "..."}
-```
-
-Без ключей работает деморежим с выдуманными чатами: `alkugram --demo`.
-
-Движок звонков собирается отдельно: `scripts/linux/build-calls.sh`. Он берёт исходники из [Alkugram/macos](https://github.com/Alkugram/macos), склонированного с подмодулями; путь к нему задаётся в `ALKUGRAM_MAC`. Без движка клиент работает, но без звонков.
-
-## Что внутри
-
-| Папка | Что это |
-| --- | --- |
-| `Sources/alkugram`, `Sources/AlkuLoom`, `Sources/AlkuCore` | клиент: окно, экраны, работа с TDLib |
-| `Sources/AlkuLoom/Mac` | экраны и строки из Telegram for macOS и AlkuGram для Mac |
-| `third-party/Loom-linux` | [Loom](https://github.com/TelegramMessenger/Loom) с нашей поддержкой Linux |
-| `third-party/LoomLinux` | рисование и окна для Loom: GTK, Cairo, Pango |
-| `docs` | [скины](docs/skins.md), [плагины](docs/plugins.md), [MCP для ИИ](docs/mcp.md), [боты и мини-приложения](docs/bots.md) |
-
-Виджетов ботов в этой сборке нет.
+Исходники первой беты, на TDLib и GTK, лежат под меткой [v13.5-build1](https://github.com/Alkugram/linux/tree/v13.5-build1).
 
 ## Лицензия
 
-[GPL-2.0](LICENSE). Loom под [MIT](third-party/Loom-linux/LICENSE). Лицензии остальных частей: [scripts/linux/packaging/copyright](scripts/linux/packaging/copyright).
+[GPL-2.0](LICENSE). Loom под MIT. Лицензии остальных частей лежат в пакете рядом с программой.

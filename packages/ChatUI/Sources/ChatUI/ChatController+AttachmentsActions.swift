@@ -1,0 +1,69 @@
+import PlatformServices
+import Foundation
+import SwiftSignalKit
+import FeatureNavigation
+import InputDataUI
+import TelegramContext
+import TelegramMedia
+import AppAnalytics
+
+extension ChatController {
+    func installAttachmentsActions() {
+        chatInteraction.attachFiles = { [weak self] in self?.openAttachmentFiles($0) }
+
+        chatInteraction.attachPicture = { [weak self] in
+            let analyticsContext = self?.chatInteraction.captureAnalyticsContext()
+            guard let `self` = self else {return}
+            if let window = self.window {
+                let journey = self.chatInteraction.makeMediaAnalyticsJourney(context: analyticsContext, entry: .imagePicker, mode: .media, source: self.analyticsScreen)
+                guard self.chatInteraction.checkAttachmentPermission(.photos, in: window, journey: journey) else { return }
+                let selectionAction = self.chatInteraction.captureDeferredSendAction()
+                FeatureFilePanelsHooks.pickImage(for: window, analyticsContext: analyticsContext, completion: { [weak self] picture in
+                    guard let self else {
+                        journey?.discard()
+                        return
+                    }
+                    guard selectionAction.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
+                    if let picture {
+                        let file = switch picture {
+                        case let .image(image): putToTemp(image: image)
+                        case let .photo(data): putToTemp(imageData: data)
+                        }
+                        self.chatInteraction.showPreviewSender(of: file |> map { [URL(fileURLWithPath: $0)] }, true, analyticsContext: analyticsContext, journey: journey)
+                    } else {
+                        journey?.discard()
+                    }
+                })
+            }
+        }
+    }
+
+    private func openAttachmentFiles(_ picker: ChatAttachmentPicker) {
+        let asMedia = picker != .files && picker != .folders
+        let media = picker == .photosAndVideos && Platform.current.filePanels.prefersMediaPicker
+        let exts: [String]? = media ? FeatureFilePanelsHooks.mediaExts : picker == .photos ? FeatureFilePanelsHooks.photoExts
+            : picker == .videos ? MediaFileKinds.filmExtensions : picker == .folders ? [] : nil
+        let analyticsContext = chatInteraction.captureAnalyticsContext()
+        guard let window else { return }
+        let journey = chatInteraction.makeMediaAnalyticsJourney(context: analyticsContext, entry: asMedia && picker != .media ? .attachPhotoVideo : .attachFile, mode: asMedia ? .media : .file, source: analyticsScreen)
+        let selectionAction = chatInteraction.captureDeferredSendAction()
+        if let slowMode = chatInteraction.presentation.slowMode, let errorText = slowMode.errorText {
+            journey?.fail(.slowMode)
+            genericView.inputView.showAttachmentTooltip(errorText)
+            if let last = slowMode.sendingIds.last { chatInteraction.focusMessageId(nil, .init(messageId: last, string: nil), .CenterEmpty) }
+            return
+        }
+        guard chatInteraction.peer != nil else { return }
+        guard chatInteraction.checkAttachmentPermission(picker, in: window, journey: journey) else { return }
+
+        FeatureFilePanelsHooks.filePanel(with: exts, allowMultiple: true, canChooseDirectories: true, for: window, analyticsContext: analyticsContext, cancelled: {
+            guard selectionAction.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
+            journey?.cancel()
+        }, completion: { [weak self] result in
+            guard let self else { journey?.discard(); return }
+            guard selectionAction.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
+            guard let result else { journey?.discard(); return }
+            self.chatInteraction.showPreviewSender(result.map { URL(fileURLWithPath: $0, isDirectory: false) }, asMedia, nil, analyticsContext: analyticsContext, journey: journey)
+        })
+    }
+}

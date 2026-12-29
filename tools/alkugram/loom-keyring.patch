@@ -1,0 +1,38 @@
+diff --git a/Devkit/desktop/Sources/LinuxPortal/HostSecretBus.swift b/Devkit/desktop/Sources/LinuxPortal/HostSecretBus.swift
+index 064b7077..c272438f 100644
+--- a/Devkit/desktop/Sources/LinuxPortal/HostSecretBus.swift
++++ b/Devkit/desktop/Sources/LinuxPortal/HostSecretBus.swift
+@@ -4,7 +4,7 @@ import PlatformServices
+ 
+ public final class HostSecretBus: SecretServiceBus {
+     private enum Operation: UInt32 {
+-        case available, openSession, defaultCollection, isLocked, search, attributes, secret, setSecret, create, unlock, delete, complete
++        case available, openSession, defaultCollection, isLocked, search, attributes, secret, setSecret, create, unlock, delete, complete, createCollection
+     }
+ 
+     private init() {}
+@@ -21,6 +21,8 @@ public final class HostSecretBus: SecretServiceBus {
+         return found.isEmpty ? nil : try text(found)
+     }
+ 
++    public func createDefaultCollection(label: String) throws -> SecretServiceStep { try step(call(.createCollection, [label])) }
++
+     public func isLocked(collection: String) throws -> Bool { try flag(call(.isLocked, [collection])) }
+ 
+     public func search(attributes: [String: String]) throws -> [SecretServiceItem] {
+diff --git a/Devkit/gpui/src/desktop/secrets/store.rs b/Devkit/gpui/src/desktop/secrets/store.rs
+index 3d72ea77..07354667 100644
+--- a/Devkit/gpui/src/desktop/secrets/store.rs
++++ b/Devkit/gpui/src/desktop/secrets/store.rs
+@@ -217,6 +217,11 @@ fn perform(connection: &Connection, operation: u32, mut arguments: Values) -> zb
+         }
+         (10, [item]) => Ok(step("/", &send(connection, item, ITEM, "Delete", &())?.body().deserialize()?)),
+         (11, [prompt]) => Ok(vec![flag(complete(connection, prompt)?)]),
++        (12, [label]) => {
++            let properties = HashMap::from([("org.freedesktop.Secret.Collection.Label", Value::from(*label))]);
++            let (collection, prompt): (OwnedObjectPath, OwnedObjectPath) = send(connection, ROOT, MANAGER, "CreateCollection", &(properties, "default"))?.body().deserialize()?;
++            Ok(step(collection.as_str(), &prompt))
++        }
+         _ => Err(zbus::Error::Unsupported),
+     }
+ }

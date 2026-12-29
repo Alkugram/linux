@@ -1,0 +1,33 @@
+#![forbid(unsafe_code)]
+
+mod aes;
+mod base64;
+mod chunks;
+mod error;
+mod export;
+mod files;
+mod index;
+mod job;
+mod password;
+mod queue;
+mod scan;
+mod seal;
+mod sha256;
+mod temporary;
+mod wipe;
+mod writer;
+
+pub use error::Error;
+pub use export::{
+    DATA_FOLDER_NAME, DEFAULT_CHUNK_SIZE, DEFAULT_ITERATIONS, Host, LARGEST_CHUNK_SIZE, NAME_PREFIX, SAFETY_MARGIN,
+    SPACE_CHECK_INTERVAL, Settings, SyncFile, VIEWER_FILE_NAME, chunk_count, remove_leftover_partials,
+    remove_partial_if_stale, required_space, write, write_noting,
+};
+pub use files::{
+    code as error_code, create as create_file, make_folder, open as open_file, regular_size, remove_folder,
+    rename_to_a_new_name,
+};
+pub use job::{Outcome, create_staging, run, sweep_staging};
+pub use password::new_password;
+pub use seal::{EXPORT_ID, FILE_ID, NONCE, header, hexadecimal};
+pub use temporary::{Random, Temporary};

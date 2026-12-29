@@ -1,0 +1,151 @@
+test "quick reply capacity appears only when the effective limit is full" {
+    expect(capacityFooter() == nil)
+    set(replies: ["ready": true, "configured": 3, "items": [["id": "_hello"], ["id": "_away"], ["id": "hours"]]])
+    expect(capacityFooter() == "Limit Reached · 3 / 3")
+    set(replies: ["ready": true, "configured": 3, "items": [["id": "_hello"], ["id": "_away"]]])
+    expect(capacityFooter() == nil)
+}
+
+test "quick reply capacity blocks stale add requests and allows rename" {
+    set(replies: ["ready": true, "configured": 4, "items": [["id": "hours"]]])
+    handle("askName", args: [nil])
+    expectCall("ui.modal", count: 1)
+    set(replies: ["ready": true, "configured": 4, "items": [["id": "hours"], ["id": "price"]]])
+    handle("named", args: ["summer"])
+    handle("askName", args: [nil])
+    expectCall("navigate.quickReply", count: 0)
+    expectCall("ui.toast", args: ["Limit Reached"], count: 2)
+    expectCall("ui.modal", count: 1)
+    handle("askName", args: ["hours"])
+    expectCall("ui.modal", count: 2)
+}
+
+test "the add row follows the old Swift shortcut limit" {
+    set(replies: ["ready": true, "configured": 4, "avatar": "peer:1", "items": [["id": "a", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "b", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    expect(!element("add").exists)
+    set(replies: ["ready": true, "configured": 4, "avatar": "peer:1", "items": [["id": "hello", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "b", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    expect(element("add").exists)
+    set(replies: ["ready": true, "configured": 4, "avatar": "peer:1", "items": [["id": "_hello", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "b", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "c", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    expect(!element("add").exists)
+    set(replies: ["ready": true, "configured": 4, "avatar": "peer:1", "items": [["id": "_hello", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "away", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "c", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    expect(element("add").exists)
+    set(replies: ["ready": true, "configured": 4, "avatar": "peer:1", "items": [["id": "hello", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "_hello", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "away", "preview": ["text": "Hi", "marks": []], "total": 1], ["id": "_away", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    expect(!element("add").exists)
+    set(replies: ["ready": true, "configured": 3, "avatar": "peer:1", "items": [["id": "_away", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    expect(element("add").exists)
+    set(replies: ["ready": true, "configured": 20, "avatar": "peer:1", "items": []])
+    expect(element("add").exists)
+}
+
+test "reply spans fixtures 1" {
+    expect(replySpans("a", []) == [["color": "text", "text": "/a "]])
+    expect(replySpans("a", [["text": "Hello there"]]) == [["color": "text", "text": "/a "], ["text": "Hello there"]])
+    expect(replySpans("a", [["text": "Здравствуйте"]]) == [["color": "text", "text": "/a "], ["text": "Здравствуйте"]])
+    expect(replySpans("a", [["text": "مرحبا بكم"]]) == [["color": "text", "text": "/a "], ["text": "مرحبا بكم"]])
+    expect(replySpans("a", [["text": "👨‍👩‍👧 hi é"]]) == [["color": "text", "text": "/a "], ["text": "👨‍👩‍👧 hi é"]])
+    expect(replySpans("a", [["text": "line one\nline two"]]) == [["color": "text", "text": "/a "], ["text": "line one\nline two"]])
+    expect(replySpans("a", [["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]]) == [["color": "text", "text": "/a "], ["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]])
+    expect(replySpans("greeting", []) == [["color": "text", "text": "/greeting "]])
+    expect(replySpans("greeting", [["text": "Hello there"]]) == [["color": "text", "text": "/greeting "], ["text": "Hello there"]])
+    expect(replySpans("greeting", [["text": "Здравствуйте"]]) == [["color": "text", "text": "/greeting "], ["text": "Здравствуйте"]])
+    expect(replySpans("greeting", [["text": "مرحبا بكم"]]) == [["color": "text", "text": "/greeting "], ["text": "مرحبا بكم"]])
+    expect(replySpans("greeting", [["text": "👨‍👩‍👧 hi é"]]) == [["color": "text", "text": "/greeting "], ["text": "👨‍👩‍👧 hi é"]])
+    expect(replySpans("greeting", [["text": "line one\nline two"]]) == [["color": "text", "text": "/greeting "], ["text": "line one\nline two"]])
+    expect(replySpans("greeting", [["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]]) == [["color": "text", "text": "/greeting "], ["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]])
+    expect(replySpans("_away", []) == [["color": "text", "text": "/_away "]])
+    expect(replySpans("_away", [["text": "Hello there"]]) == [["color": "text", "text": "/_away "], ["text": "Hello there"]])
+    expect(replySpans("_away", [["text": "Здравствуйте"]]) == [["color": "text", "text": "/_away "], ["text": "Здравствуйте"]])
+    expect(replySpans("_away", [["text": "مرحبا بكم"]]) == [["color": "text", "text": "/_away "], ["text": "مرحبا بكم"]])
+    expect(replySpans("_away", [["text": "👨‍👩‍👧 hi é"]]) == [["color": "text", "text": "/_away "], ["text": "👨‍👩‍👧 hi é"]])
+    expect(replySpans("_away", [["text": "line one\nline two"]]) == [["color": "text", "text": "/_away "], ["text": "line one\nline two"]])
+    expect(replySpans("_away", [["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]]) == [["color": "text", "text": "/_away "], ["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]])
+    expect(replySpans("приветствие", []) == [["color": "text", "text": "/приветствие "]])
+    expect(replySpans("приветствие", [["text": "Hello there"]]) == [["color": "text", "text": "/приветствие "], ["text": "Hello there"]])
+    expect(replySpans("приветствие", [["text": "Здравствуйте"]]) == [["color": "text", "text": "/приветствие "], ["text": "Здравствуйте"]])
+    expect(replySpans("приветствие", [["text": "مرحبا بكم"]]) == [["color": "text", "text": "/приветствие "], ["text": "مرحبا بكم"]])
+    expect(replySpans("приветствие", [["text": "👨‍👩‍👧 hi é"]]) == [["color": "text", "text": "/приветствие "], ["text": "👨‍👩‍👧 hi é"]])
+    expect(replySpans("приветствие", [["text": "line one\nline two"]]) == [["color": "text", "text": "/приветствие "], ["text": "line one\nline two"]])
+    expect(replySpans("приветствие", [["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]]) == [["color": "text", "text": "/приветствие "], ["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]])
+    expect(replySpans("x123", []) == [["color": "text", "text": "/x123 "]])
+    expect(replySpans("x123", [["text": "Hello there"]]) == [["color": "text", "text": "/x123 "], ["text": "Hello there"]])
+    expect(replySpans("x123", [["text": "Здравствуйте"]]) == [["color": "text", "text": "/x123 "], ["text": "Здравствуйте"]])
+    expect(replySpans("x123", [["text": "مرحبا بكم"]]) == [["color": "text", "text": "/x123 "], ["text": "مرحبا بكم"]])
+    expect(replySpans("x123", [["text": "👨‍👩‍👧 hi é"]]) == [["color": "text", "text": "/x123 "], ["text": "👨‍👩‍👧 hi é"]])
+    expect(replySpans("x123", [["text": "line one\nline two"]]) == [["color": "text", "text": "/x123 "], ["text": "line one\nline two"]])
+    expect(replySpans("x123", [["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]]) == [["color": "text", "text": "/x123 "], ["color": "#0088ffff", "text": "Photo, "], ["text": "bold ", "weight": "bold"], ["italic": true, "text": "italic "], ["mono": true, "text": "code "], ["strike": true, "text": "gone "], ["spoiler": true, "text": "secret"]])
+}
+
+test "more count fixtures 1" {
+    expect(moreCount(0) == 0)
+    expect(moreCount(1) == 0)
+    expect(moreCount(2) == 1)
+    expect(moreCount(3) == 2)
+    expect(moreCount(10) == 9)
+    expect(moreCount(100) == 99)
+}
+
+test "reply spans keep the old 512-span cap" {
+    expect(count(replySpans("cap", range(600))) == 512)
+    expect(replySpans("cap", range(600))[0] == ["text": "/cap ", "color": "text"])
+    expect(replySpans("cap", range(600))[1] == 0)
+    expect(replySpans("cap", range(600))[511] == 510)
+    expect(count(replySpans("cap", range(511))) == 512)
+    expect(count(replySpans("cap", range(512))) == 512)
+}
+
+test "a quick reply waits for the answer" {
+    set(source: [["id": 5, "shortcut": "price"]], replies: ["ready": true, "configured": 20, "avatar": "", "items": [["id": "price", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    handle("remove", args: ["price"])
+    expectCall("ui.ask", count: 1)
+    expectCall("business.deleteQuickReplies", count: 0)
+}
+
+test "a quick reply goes after a yes" {
+    scenario("confirmed")
+    set(source: [["id": 5, "shortcut": "price"]], replies: ["ready": true, "configured": 20, "avatar": "", "items": [["id": "price", "preview": ["text": "Hi", "marks": []], "total": 1]]])
+    handle("remove", args: ["price"])
+    expectCall("business.deleteQuickReplies", args: [[5]], count: 1)
+}
+
+test "Edit is there only while there is a quick reply" {
+    expect(bar.hidden)
+    handle("done")
+    expect(!editing && bar.hidden)
+    set(source: [["id": 5, "shortcut": "price", "preview": ["text": "Hi", "marks": []], "total": 1]])
+    handle("change", args: ["source"])
+    expect(!editing && !bar.hidden && bar.title == "Navigation.Edit")
+}
+
+test "deleting the last quick reply leaves edit mode" {
+    scenario("editing")
+    handle("change", args: ["source"])
+    expect(editing && !bar.hidden && bar.title == "Navigation.Done")
+    set(source: [])
+    handle("change", args: ["source"])
+    expect(!editing && bar.hidden)
+    set(source: [["id": 5, "shortcut": "price", "preview": ["text": "Hi", "marks": []], "total": 1]])
+    handle("change", args: ["source"])
+    expect(!editing && !bar.hidden && bar.title == "Navigation.Edit")
+}
+
+test "renaming a shortcut cannot rename a replacement quick reply" {
+    set(source: [["id": 11, "shortcut": "hours", "preview": ["text": "Open", "marks": []], "total": 1]])
+    handle("change", args: ["source"])
+    handle("askName", args: ["hours"])
+    set(source: [["id": 22, "shortcut": "hours", "preview": ["text": "Closed", "marks": []], "total": 1]])
+    handle("change", args: ["source"])
+    handle("named", args: ["summer"])
+    expectCall("business.renameQuickReply", count: 0)
+    handle("askName", args: ["hours"])
+    handle("named", args: ["summer"])
+    expectCall("business.renameQuickReply", args: [22, "summer"], count: 1)
+}
+
+test "an old edit menu cannot open the replacement quick reply" {
+    set(source: [["id": 22, "shortcut": "hours", "preview": ["text": "Closed", "marks": []], "total": 1]])
+    handle("change", args: ["source"])
+    handle("rowAction", args: [["editName", "hours", 11]])
+    expectCall("ui.modal", count: 0)
+    handle("rowAction", args: [["editName", "hours", 22]])
+    expectCall("ui.modal", count: 1)
+}

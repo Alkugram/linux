@@ -1,0 +1,49 @@
+test "pages hidden channels and unhides one" {
+    set(page: ["attempt": 0, "items": [["peerId": 10, "title": "Alpha", "avatar": "peer:10", "status": "1K subscribers"]], "nextOffset": "n1", "count": 2, "failed": false])
+    handle("change", args: ["page"])
+    expect(element("hidden_10").exists)
+    expect(element("more").exists)
+    tap("more")
+    expectCall("newsSettings.hiddenChannels", count: 2)
+    tap("unhide_10")
+    expectCall("newsSettings.setChannelHidden", args: [10, false])
+    expect(!element("hidden_10").exists)
+}
+
+test "a search among hidden channels never says that none are hidden" {
+    set(items: [["peerId": 10, "title": "Alpha", "avatar": "peer:10"]], loading: false)
+    set(query: "harbour")
+    expect(loading && count(items) == 0 && request.query == "harbour")
+    expect(!element("searchEmpty").exists && !element("hiddenEmpty").exists)
+    set(loading: false)
+    expect(contains(element("searchEmpty").text, "No Results Found") && contains(element("searchEmpty").text, "\"harbour\"") && !element("hiddenEmpty").exists)
+    set(failed: true)
+    expect(!element("searchEmpty").exists && element("hiddenEmpty").exists)
+    set(query: "  ")
+    set(failed: false, loading: false)
+    expect(!element("searchEmpty").exists && element("hiddenEmpty").text == "You haven't hidden any channels.")
+}
+
+test "a refused unhide keeps the channel and says so" {
+    scenario("unhideRefused")
+    tap("unhide_10")
+    expect(element("hidden_10").exists)
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
+}
+
+test "a refused unhide at the limit names the limit" {
+    scenario("unhideLimit")
+    tap("unhide_10")
+    expect(element("hidden_10").exists)
+    expectCall("ui.info", args: ["You've reached the limit of hidden channels."], count: 1)
+}
+
+test "formats raw channel usernames with leading @" {
+    set(page: ["attempt": 0, "items": [
+        ["peerId": 11, "title": "Named", "avatar": "peer:11", "username": "news_chan"],
+        ["peerId": 12, "title": "Private", "avatar": "peer:12", "username": ""]
+    ], "nextOffset": nil, "count": 2, "failed": false])
+    handle("change", args: ["page"])
+    expect(contains(element("hidden_11").text, "@news_chan"))
+    expect(!contains(element("hidden_12").text, "@"))
+}

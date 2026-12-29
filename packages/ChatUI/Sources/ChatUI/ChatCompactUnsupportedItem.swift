@@ -1,0 +1,127 @@
+import ChatCore
+import LoomCore
+import LoomUI
+import ChatHistoryModel
+import ChatModeTypes
+import InputDataUI
+import Postbox
+import SwiftSignalKit
+import TelegramContext
+import TelegramTheme
+import TelegramUtils
+import HostedRows
+import PlatformServices
+import Foundation
+
+public func openAppUpdate(_ context: any AccountContextProtocol) {
+    #if APP_STORE
+    LinkHooks.openExternalLink(itunesAppLink, false)
+    #else
+    LoomScreens.present("settings.appupdate", context: context, state: ["modal": true, "check": true])
+    #endif
+}
+
+final class ChatCompactUnsupportedItem: ChatHistoryMessageItem, ChatCompactPassiveRow {
+    static let verticalInset: CGFloat = 4
+    private static let maxWidth: CGFloat = 420
+
+    let firstMessage: Message?
+    let historyChannelCommentButton: Bool?
+    let itemType: ChatItemType
+    private var preparedLayout: ChatUnsupportedPapercutLayout?
+
+    var layout: ChatUnsupportedPapercutLayout {
+        preparedLayout ?? Self.makeLayout(presentation: presentation, isBubbled: isBubbled)
+    }
+
+    static func makeLayout(presentation: TelegramPresentationTheme, isBubbled: Bool) -> ChatUnsupportedPapercutLayout {
+        ChatUnsupportedPapercutLayout(title: L.chat.unsupportedMessageTitle, subtitle: L.chat.unsupportedMessageInfo,
+                                      action: L.chat.unsupportedUpdate,
+                                      style: .make(presentation: presentation, isBubbled: isBubbled, tornEdges: false))
+    }
+    private(set) var cardFrame: CGRect = .zero
+
+    static func make(_ size: CGSize, entry: ChatHistoryEntry, interaction: ChatInteraction, presentation: TelegramPresentationTheme,
+                     channelCommentButton: Bool?) -> ChatCompactUnsupportedItem? {
+        guard let message = ChatMessageEligibility.unsupportedMessage(in: entry)?._asMessage(), let itemType = entry.itemType else { return nil }
+        return ChatCompactUnsupportedItem(size, entry: entry, message: message, itemType: itemType, interaction: interaction,
+                                          presentation: presentation, channelCommentButton: channelCommentButton)
+    }
+
+    private init(_ size: CGSize, entry: ChatHistoryEntry, message: Message, itemType: ChatItemType, interaction: ChatInteraction,
+                 presentation: TelegramPresentationTheme, channelCommentButton: Bool?) {
+        self.firstMessage = message
+        self.historyChannelCommentButton = channelCommentButton
+        self.itemType = itemType
+        super.init(size, entry: entry, interaction: interaction, presentation: presentation,
+                   incoming: message.isIncoming(interaction.interactionContext.account, entry.renderType == .bubble))
+    }
+
+    override var height: CGFloat { cardFrame.height + Self.verticalInset * 2 }
+
+    var warningLeftInset: CGFloat {
+        isBubbled ? ChatCompactRowGeometry.leftInset : ChatCompactRowGeometry.listLeftInset(avatarColumn: ChatCompactChrome.listAvatarColumn(chatInteraction))
+    }
+
+    override func makeSize(_ width: CGFloat, oldWidth: CGFloat) -> Bool {
+        let left = warningLeftInset
+        let available = max(1, min(Self.maxWidth, width - left - ChatCompactRowGeometry.rightInset))
+        let prepared = chatInteraction.warningLayout(width: available, presentation: presentation, bubbled: isBubbled)
+        preparedLayout = prepared
+        let size = prepared.size
+        let x = isBubbled && !isIncoming ? width - ChatCompactRowGeometry.rightInset - size.width : left
+        cardFrame = CGRect(origin: CGPoint(x: x, y: Self.verticalInset), size: size)
+        return super.makeSize(width, oldWidth: oldWidth)
+    }
+
+    func drawnBubbleFrame(rowWidth: CGFloat) -> CGRect { cardFrame }
+
+    func updateApp() {
+        openAppUpdate(chatInteraction.interactionContext)
+    }
+
+    static func updateLink(_ context: any AccountContextProtocol, color: PlatformColor, font: LoomFont) -> ChatTextSpans {
+        let title = L.chat.unsupportedUpdate
+        return ChatTextSpans(segments: [.init(title, link: inAppLink.callback(title, { _ in openAppUpdate(context) }))], color: color, font: font)
+    }
+
+    override var accessibilityLabel: String? { layout.title }
+    override var accessibilityValue: String? { layout.subtitle }
+}
+
+extension ChatCompactUnsupportedItem: HostedRowPreviewItem {
+    var drawnUpdateAction: PlatformAccessibilityAction {
+        PlatformAccessibilityAction(layout.action, perform: { [weak self] in
+            self?.updateApp()
+            return true
+        })
+    }
+
+    func mountPreview(in frame: CGRect) -> (any HostedRowPreviewMount)? {
+        ChatUnsupportedPreviewMount(item: self, frame: frame)
+    }
+
+    var warningCard: Value {
+        let layout = layout, style = layout.style
+        func label(_ text: String, _ line: LoomCoreTextBackend.LabelLayout?) -> Value {
+            guard let line else { return .null }
+            return ["text": .string(text), "w": .double(line.size.width), "h": .double(line.size.height)]
+        }
+        return ["w": .double(layout.size.width), "h": .double(layout.size.height), "flat": .bool(style.isFlat), "scale": .double(System.backingScale),
+                "panel": ChatLoomDrawnRecord.color(style.panelColor), "pill": ChatLoomDrawnRecord.color(style.pillColor),
+                "icon": ChatLoomDrawnRecord.color(style.iconColor), "ink": ChatLoomDrawnRecord.color(style.actionColor),
+                "titleInk": ChatLoomDrawnRecord.color(style.titleColor), "subtitleInk": ChatLoomDrawnRecord.color(style.subtitleColor),
+                "title": label(layout.title, layout.titleLayout), "subtitle": label(layout.subtitle, layout.subtitleLayout), "action": label(layout.action, layout.actionLayout)]
+    }
+
+    func drawnAdmit(images: ChatLoomBubbleImages) -> ChatLoomTextBubble.Registered? {
+        let pill = layout.pillRect(in: cardFrame)
+        guard ChatLoomDrawnRecord.validRect(cardFrame), ChatLoomDrawnRecord.validRect(pill), cardFrame.contains(pill),
+              let background = themeImage(.iconUnsupportedBackground).cgImage,
+              let foreground = themeImage(.iconUnsupportedForeground).cgImage,
+              let names = images.admit([background, foreground]) else { return nil }
+        return .init(value: ["kind": "unsupported", "svc": true, "frame": ChatLoomDrawnRecord.rect(cardFrame), "card": warningCard,
+                             "silhouette": .string(names[0]), "plane": .string(names[1])],
+                     registrations: [], cost: 0, links: [:], regions: [], families: .service)
+    }
+}

@@ -1,0 +1,112 @@
+meta presentation = "modal"
+meta returnKey = "primary"
+meta analytics = "stories.media.album_name"
+meta width = 280
+meta height = 300
+meta header = true
+meta closeButton = false
+meta titleState = "headerTitle"
+meta modalBackgroundState = "bgColor"
+meta borderState = "monochrome"
+
+import app
+import ui
+
+state renaming = false
+state monochrome = false
+state appearance = nil from app.theme()
+state headerTitle = ""
+state bgColor = "background"
+state name = ""
+state opened = nil
+state finished = false
+state saving = false
+state submitted = ""
+state unsaved = false from ui.unsaved(hasDraft())
+
+func hasDraft() = !finished && opened != nil && name != opened
+
+on input(id, text) {
+    if saving { name = submitted }
+}
+
+on appear() {
+    if opened == nil { opened = name }
+    headerTitle = renaming ? "StoryMedia.Album.Update.Title" : "StoryMedia.Album.New.Title"
+    emit("appearanceChanged")
+}
+
+on change(name) {
+    if name == "appearance" { emit("appearanceChanged") }
+}
+
+on appearanceChanged() {
+    monochrome = appearance.monochrome ?? false
+    bgColor = monochrome ? (appearance.dark ? "surface" : "card") : "background"
+}
+
+on submit(id) {
+    emit("primary")
+}
+
+on primary() {
+    if !finished && !saving {
+        if trim(name) == "" {
+            ui.shake("name")
+        } else if renaming && name == opened {
+            finished = true
+            ui.done()
+        } else {
+            submitted = name
+            saving = true
+            ui.publish(name)
+        }
+    }
+}
+
+on saved() {
+    if saving {
+        saving = false
+        finished = true
+        ui.done(submitted)
+    }
+}
+
+on failed() {
+    if saving {
+        saving = false
+        ui.info(l10n("UnknownError"))
+    }
+}
+
+on secondary() {
+    if hasDraft() {
+        ui.confirm("discarded", l10n("ChatList.Filter.Discard.Header"), l10n("ChatList.Filter.Discard.Text"), l10n("ChatList.Filter.Discard.OK"))
+    } else { emit("discarded") }
+}
+
+on discarded() {
+    if !finished {
+        saving = false
+        finished = true
+        ui.done()
+    }
+}
+
+on button(id) {
+    if id == "primary" { emit("primary") } else { emit("secondary") }
+}
+
+InfoColumn(color: bgColor, blocks: [
+    ["kind": "message", "id": "info", "text": l10n(renaming ? "StoryMedia.Album.Update.Info" : "StoryMedia.Album.New.Info"), "color": "darkGrayText", "align": ""],
+    ["kind": "name", "gap": 20],
+    ["kind": "buttons", "gap": 20, "buttons": [
+        ["id": "secondary", "title": l10n("Modal.Cancel"), "color": "darkGrayText"],
+        ["id": "primary", "title": l10n(renaming ? "StoryMedia.Album.Update.Ok" : "StoryMedia.Album.New.Ok"), "tint": "accent", "loading": saving]]]
+]) {
+    slot custom(b) {
+        Card {
+            InputRow(text: $name, id: "name", placeholder: l10n(renaming ? "StoryMedia.Album.Update.Placeholder" : "StoryMedia.Album.New.Placeholder"), limit: 16)
+        }
+    }
+}

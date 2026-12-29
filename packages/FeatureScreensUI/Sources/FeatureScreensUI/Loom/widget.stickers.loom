@@ -1,0 +1,76 @@
+requires account
+meta host = "FeatureScreensUI.WidgetStickers"
+meta background = "clear"
+meta acceptsFocus = false
+meta analytics = "widget.stickers"
+meta ready = "data"
+
+import stickers
+import app
+import ui
+import "./widget.shared.loom"
+
+state data = nil from stickers.preferences()
+state packs = [] from stickers.featured()
+state shownPacks = []
+
+func cellWidth(packs) = 290 / max(1, count(packs))
+func sample(items, seed) = map(slice(sortBy(range(count(items)), i => random(seed + i)), 0, 3), i => items[i])
+
+on change(name) {
+    if name == "packs" && count(shownPacks) == 0 {
+        shownPacks = sample(packs, floor(app.now() * 1000))
+    }
+}
+
+on packAdded(shortName) {
+    let index = findIndex(shownPacks, pack => pack.shortName == shortName)
+    if index >= 0 && count(packs) > 0 {
+        shownPacks[index] = packs[floor(random(floor(app.now() * 1000)) * count(packs))]
+    }
+}
+
+on link(url) { ui.open("stickers.featured", nil, "push") }
+
+func choice(id, title, image) = ["id": id, "title": title, "image": image]
+
+component Choice(id, title, image) {
+    let selected = data.suggest == id
+    WidgetPill(selected: selected) {
+    ZStack {
+        HStack(spacing: 4) {
+            if image != "" { Picture(name: "icon.widgetStickers." + image + (selected ? ".active" : "")) }
+            Label(text: title, role: .noteMedium, tone: selected ? "accent" : "primary").lineLimit(1)
+        }
+    }.frame(width: "infinity", height: 30)
+    }.frame(width: "infinity", height: 30).pressScale(0.95).accessibility(title, role: "radio", value: selected).id(id).onTap { stickers.setSuggest(id) }
+}
+
+component Pack(p, width) {
+    let id = str(p.id)
+    VStack(spacing: 6, alignment: .center) {
+        Media(p.thumbnail).frame(width: 72, height: 72)
+        Label(text: p.title, role: .noteMedium).textAlign(.center).lineLimit(2).frame(maxWidth: width - 10)
+    }.padding(top: 6).frame(width: width, alignment: .top).fillHeight().pressScale(0.95).onTap { ui.publish(p.shortName) }.accessibility(p.title, role: "button").id("pack." + id)
+}
+
+ZStack(alignment: .topLeading) {
+    ContentCard(variant: .widget) {
+    Label(text: l10n("EmptyChat.Stickers"), role: .textMedium).textAlign(.center).lineLimit(1).frame(width: 290).margin(leading: 15, top: 18)
+    if data != nil {
+        WidgetChoices(choices: [choice("none", l10n("EmptyChat.Stickers.None"), "none"), choice("installed", l10n("EmptyChat.Stickers.MySets"), "mysets"), choice("all", l10n("EmptyChat.Stickers.AllSets"), "allsets")]) {
+            slot choice(c) { Choice(id: c.id, title: c.title, image: c.image) }
+        }
+        VStack(spacing: 10, alignment: .center) {
+            Label(text: l10n("EmptyChat.Stickers.Trending"), role: .textMedium).textAlign(.center).lineLimit(1)
+            HStack(spacing: 0, alignment: .top) {
+                let width = cellWidth(shownPacks)
+                for p in shownPacks key str(p.id) { Pack(p: p, width: width) }
+            }.frame(width: 290).fillHeight()
+        }.frame(width: 290, height: 144).id("packs").margin(leading: 15, top: 103)
+    }
+    ZStack(alignment: .bottom) {
+        Label(text: l10n("Widged.Stickers.InfoText"), role: .text, tone: .secondary).markdown().textAlign(.center).frame(width: 290).id("desc")
+    }.frame(width: 320, height: 300)
+    }
+}.frame(width: 320, height: 320)

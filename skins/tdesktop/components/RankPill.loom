@@ -1,0 +1,8 @@
+component RankPill(text, tint) {
+    let plain = tint == "secondary"
+    let owner = tint == "premiumViolet"
+    let ranked = plain || owner || tint == "green"
+    HStack(spacing: 0) {
+        TintedLabel(text: text, font: ranked ? 14 : 12, ink: plain ? tint : owner ? "#956AC8" : ranked ? "#49A355|#4CA958" : "white", weight: ranked ? "regular" : "semibold").lineLimit(1).padding(h: plain ? 0 : 6).offsetY(-0.5)
+    }.justify(.center).pixelCenter("round").frame(minWidth: 20, height: ranked ? 19 : 20).background(plain ? "clear" : owner ? "#956AC81F" : ranked ? "#49A3551F" : tint).cornerRadius(ranked ? 10 : 4)
+}

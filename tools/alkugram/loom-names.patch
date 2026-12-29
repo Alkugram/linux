@@ -1,0 +1,134 @@
+diff --git a/Devkit/desktop/Sources/LinuxPortal/HostApplication.swift b/Devkit/desktop/Sources/LinuxPortal/HostApplication.swift
+index 4498465..e3fd3ea 100644
+--- a/Devkit/desktop/Sources/LinuxPortal/HostApplication.swift
++++ b/Devkit/desktop/Sources/LinuxPortal/HostApplication.swift
+@@ -91,7 +91,7 @@ final class HostApplication: LinuxWindowWatchHost {
+     func windowWatch(for window: AnyObject) -> LinuxWindowWatch? { window === self.window ? watch : nil }
+ 
+     func makeStatusItem() -> PlatformStatusItem? {
+-        status.map { LinuxStatusItem(bus: $0, id: "telegram", title: "Telegram") } ?? base.makeStatusItem()
++        status.map { LinuxStatusItem(bus: $0, id: "alkugram", title: "AlkuGram") } ?? base.makeStatusItem()
+     }
+ 
+     var effectiveAppearance: PlatformAppearance { appearance?.effectiveAppearance ?? base.effectiveAppearance }
+diff --git a/Devkit/desktop/Sources/LinuxPortal/HostLauncher.swift b/Devkit/desktop/Sources/LinuxPortal/HostLauncher.swift
+index 4db6b39..f399fd0 100644
+--- a/Devkit/desktop/Sources/LinuxPortal/HostLauncher.swift
++++ b/Devkit/desktop/Sources/LinuxPortal/HostLauncher.swift
+@@ -29,6 +29,6 @@ enum HostLauncher {
+             }
+             return parts.last.map(String.init) ?? path
+         }
+-        return "telegram.desktop"
++        return "alkugram.desktop"
+     }
+ }
+diff --git a/Devkit/desktop/Tests/LinuxPortalTests/LauncherTests.swift b/Devkit/desktop/Tests/LinuxPortalTests/LauncherTests.swift
+index f44ff73..5ace9b6 100644
+--- a/Devkit/desktop/Tests/LinuxPortalTests/LauncherTests.swift
++++ b/Devkit/desktop/Tests/LinuxPortalTests/LauncherTests.swift
+@@ -35,10 +35,10 @@ final class LauncherTests: XCTestCase {
+ 
+     func testTheDesktopFileOfTheProcessIsUsed() {
+         func file(_ environment: [String: String]) -> String { HostLauncher.desktopFile(environment: environment, process: 41) }
+-        XCTAssertEqual(file([:]), "telegram.desktop")
++        XCTAssertEqual(file([:]), "alkugram.desktop")
+         XCTAssertEqual(file(["FLATPAK_ID": "org.example.App"]), "org.example.App.desktop")
+         XCTAssertEqual(file(["GIO_LAUNCHED_DESKTOP_FILE": "/usr/share/applications/chat.desktop", "GIO_LAUNCHED_DESKTOP_FILE_PID": "41"]), "chat.desktop")
+-        XCTAssertEqual(file(["GIO_LAUNCHED_DESKTOP_FILE": "/usr/share/applications/terminal.desktop", "GIO_LAUNCHED_DESKTOP_FILE_PID": "40"]), "telegram.desktop")
++        XCTAssertEqual(file(["GIO_LAUNCHED_DESKTOP_FILE": "/usr/share/applications/terminal.desktop", "GIO_LAUNCHED_DESKTOP_FILE_PID": "40"]), "alkugram.desktop")
+     }
+ 
+     func testTheWindowHasTheNameOfItsDesktopFile() {
+diff --git a/Devkit/gpui/src/desktop/launcher.rs b/Devkit/gpui/src/desktop/launcher.rs
+index a796e40..7f8b579 100644
+--- a/Devkit/gpui/src/desktop/launcher.rs
++++ b/Devkit/gpui/src/desktop/launcher.rs
+@@ -14,7 +14,7 @@ use zbus::{
+ 
+ const LAUNCHER: &str = "com.canonical.Unity";
+ const INTERFACE: &str = "com.canonical.Unity.LauncherEntry";
+-const PATH: &str = "/com/canonical/unity/launcherentry/telegram";
++const PATH: &str = "/com/canonical/unity/launcherentry/alkugram";
+ 
+ static LAUNCHERS: Mutex<Option<Connection>> = Mutex::new(None);
+ 
+diff --git a/Devkit/gpui/src/desktop/microphone.rs b/Devkit/gpui/src/desktop/microphone.rs
+index 34105fc..ec54579 100644
+--- a/Devkit/gpui/src/desktop/microphone.rs
++++ b/Devkit/gpui/src/desktop/microphone.rs
+@@ -249,7 +249,7 @@ impl Server {
+         let greeting: protocol::AuthReply = self.ask(&Command::Auth(protocol::AuthParams { version: self.version, supports_shm: false, supports_memfd: false, cookie }))?;
+         self.version = self.version.min(greeting.version);
+         let mut client = protocol::Props::new();
+-        client.set(Prop::ApplicationName, c"Telegram");
++        client.set(Prop::ApplicationName, c"AlkuGram");
+         client.set(Prop::ApplicationProcessId, CString::new(std::process::id().to_string()).unwrap_or_default());
+         self.ask::<protocol::SetClientNameReply>(&Command::SetClientName(client))?;
+         let sources: Vec<SourceInfo> = self.ask(&Command::GetSourceInfoList)?;
+diff --git a/Devkit/gpui/src/desktop/notifications.rs b/Devkit/gpui/src/desktop/notifications.rs
+index 5f059d1..47055df 100644
+--- a/Devkit/gpui/src/desktop/notifications.rs
++++ b/Devkit/gpui/src/desktop/notifications.rs
+@@ -308,7 +308,7 @@ pub fn loom_notifications_flag(name: char_p::Ref<'_>, on: bool) {
+ pub fn loom_notifications_send(id: u32, replaces: u32, summary: char_p::Ref<'_>, body: char_p::Ref<'_>) -> bool {
+     notifications(|n| {
+         let (actions, hints) = (std::mem::take(&mut n.actions), std::mem::take(&mut n.hints));
+-        let arguments = ("Telegram", replaces, "telegram", summary.to_str(), body.to_str(), actions, hints, -1i32);
++        let arguments = ("AlkuGram", replaces, "alkugram", summary.to_str(), body.to_str(), actions, hints, -1i32);
+         call(n, SERVICE, "Notify", Some(Call::Notify(id)), &arguments)
+     }) == Some(true)
+ }
+diff --git a/Devkit/gpui/src/desktop/player.rs b/Devkit/gpui/src/desktop/player.rs
+index bba8475..8ab126d 100644
+--- a/Devkit/gpui/src/desktop/player.rs
++++ b/Devkit/gpui/src/desktop/player.rs
+@@ -12,7 +12,7 @@ use zbus::{
+     zvariant::{ObjectPath, OwnedObjectPath, Value},
+ };
+ 
+-const NAME: &str = "org.mpris.MediaPlayer2.telegram";
++const NAME: &str = "org.mpris.MediaPlayer2.alkugram";
+ const PATH: &str = "/org/mpris/MediaPlayer2";
+ const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
+ const PORTAL: &str = "org.freedesktop.portal.Desktop";
+@@ -115,7 +115,7 @@ impl Player {
+     fn hold_sleep(&mut self) -> zbus::Result<()> {
+         self.holds += 1;
+         let token = format!("player{}", self.holds);
+-        let options = HashMap::from([("handle_token", Value::from(token.as_str())), ("reason", "Telegram".into())]);
++        let options = HashMap::from([("handle_token", Value::from(token.as_str())), ("reason", "AlkuGram".into())]);
+         let message = Message::method_call(PORTAL_PATH, "Inhibit")?
+             .destination(PORTAL)?
+             .interface("org.freedesktop.portal.Inhibit")?
+@@ -266,7 +266,7 @@ impl App {
+ 
+     #[zbus(property)]
+     fn identity(&self) -> &str {
+-        "Telegram"
++        "AlkuGram"
+     }
+ 
+     #[zbus(property)]
+diff --git a/Devkit/gpui/src/desktop/session.rs b/Devkit/gpui/src/desktop/session.rs
+index 160959d..b6705a4 100644
+--- a/Devkit/gpui/src/desktop/session.rs
++++ b/Devkit/gpui/src/desktop/session.rs
+@@ -160,7 +160,7 @@ impl State {
+             Request::Read(Service::Login) => call(OWN_SESSION, PROPERTIES, "GetAll").ok()?.build(&SESSION),
+             Request::Read(Service::ScreenSaver) => call(&path, name, "GetActive").ok()?.build(&()),
+             Request::Read(Service::Display) => call(&path, PROPERTIES, "Get").ok()?.build(&(name, "PowerSaveMode")),
+-            Request::DelaySleep => call(&path, MANAGER, "Inhibit").ok()?.build(&("sleep", "Telegram", "Hide private content", "delay")),
++            Request::DelaySleep => call(&path, MANAGER, "Inhibit").ok()?.build(&("sleep", "AlkuGram", "Hide private content", "delay")),
+         }
+         .ok()?;
+         self.pending.insert(message.primary_header().serial_num(), Call { id, request, owner });
+@@ -430,7 +430,7 @@ mod tests {
+         );
+         assert_eq!(
+             shape(Request::DelaySleep),
+-            r#":1.7 /org/freedesktop/login1 org.freedesktop.login1.Manager Inhibit ("sleep", "Telegram", "Hide private content", "delay")"#
++            r#":1.7 /org/freedesktop/login1 org.freedesktop.login1.Manager Inhibit ("sleep", "AlkuGram", "Hide private content", "delay")"#
+         );
+         for request in [Request::DelaySleep].into_iter().chain(Service::ALL.map(Request::Read)) {
+             assert!(State::default().begin(1, request).is_none());

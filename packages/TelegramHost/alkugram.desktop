@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AlkuGram
+Exec=Telegram %u
+Icon=alkugram
+Terminal=false
+Categories=Network;InstantMessaging;
+StartupWMClass=alkugram

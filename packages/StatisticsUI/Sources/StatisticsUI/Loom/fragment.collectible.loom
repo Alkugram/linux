@@ -1,0 +1,87 @@
+title ""
+meta presentation = "modal"
+meta button = "CollectibleItemInfo.ButtonOpenInfo"
+meta returnKey = "primary"
+meta width = 340
+meta height = 300
+meta modalBackground = "card"
+meta background = "card"
+meta analytics = "peer_info.collectible"
+meta ready = "peer"
+meta footerListBackground = "card"
+requires account
+
+import amounts from "telegram:amounts"
+import app
+import dates from "telegram:dates"
+import format
+import navigate
+import peers
+import ui
+import markdown from "telegram:markdown"
+import people from "telegram:people"
+
+state peerId = ""
+state item = ["kind": "", "subject": "", "purchaseDate": 0, "cryptoAmount": 0, "cryptoCurrency": "", "amount": 0, "currency": "", "url": ""]
+state peer = nil from peers.peer(peerId)
+state locale = nil from app.locale()
+state submitted = false
+
+on primary() {
+    if !submitted && peer != nil {
+        submitted = true
+        if item.url != "" { navigate.link(item.url) }
+        ui.done()
+    }
+}
+
+on link(url) {
+    if item.subject != "" { ui.copy(url == "copy" ? subjectLink(item) : titleSubject(item), l10n("Share.Link.Copied")) }
+}
+
+func iconSpans(span) = reduce(split(span.text, "🤡"), [], (spans, part, i) => spans + (i == 0 ? [] : [["text": "🤡", "emoji": "lottie:brilliant_static:still:plain"]])
+    + (part == "" ? [] : [[...span, "text": part]]))
+func infoSpans(t) = reduce(markdown.spans(t, ["bold": ["weight": "medium"], "link": ["size": 14, "weight": "medium"]]), [],
+    (spans, span) => spans + (span.link == nil ? iconSpans(span) : [[...span, "link": "copy"]]))
+func prettyAmount(amount, currency) = amounts.fourPlaces(format.currency(amount, currency))
+func subjectText(item) = item.kind == "phoneNumber" ? app.formatPhone(item.subject) : item.subject
+func titleSubject(item) = item.kind == "username" ? "@" + item.subject : subjectText(item)
+func peerTitle(peer) = people.readyTitle(peer)
+func purchaseDate() = dates.mediumDate(item.purchaseDate, floor(app.now()), locale == nil ? nil : locale.dates)
+
+func subjectLink(item) = "https://t.me/" + (item.kind == "phoneNumber" ? "+" + replace(item.subject, "+", "") : item.subject)
+
+ScrollPage(role: .card) { VStack(spacing: 0, alignment: .leading) {
+    Spacer().frame(height: 20)
+    if peer != nil {
+        let isPhone = item.kind == "phoneNumber"
+        let subject = subjectText(item)
+        let titleText = titleSubject(item)
+        let date = purchaseDate()
+        let crypto = prettyAmount(item.cryptoAmount, item.cryptoCurrency)
+        let fiat = prettyAmount(item.amount, item.currency)
+        let headerText = isPhone
+            ? l10n("CollectibleItemInfo.PhoneTitle", titleText)
+            : l10n("CollectibleItemInfo.UsernameTitle", titleText)
+        let infoText = isPhone
+            ? l10n("CollectibleItemInfo.PhoneText", subject, date, "🤡", crypto, fiat)
+            : l10n("CollectibleItemInfo.UsernameText", subject, date, "🤡", crypto, fiat)
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 20, alignment: .center) {
+                Surface(role: .accent, shape: .capsule) { ZStack(alignment: .topLeading) {
+                    TintedMedia(name: "lottie:fragment:tint", ink: "accentText").frame(width: 60, height: 60)
+                }.padding(leading: 5, top: 7).frame(width: 70, height: 70) }.accessibility("", role: "none")
+                Label(text: headerText, role: .textMedium).markdown("bold").textAlign(.center).margin(top: -3)
+                    .onLink { emit("link", url) }.id("header")
+                Surface(role: .page, shape: .capsule) { HStack(spacing: 10, alignment: .center) {
+                    Avatar(image: peer.avatar == "" ? "" : peer.avatar + ":letters:12", size: 30, shape: .circle).accessibility("", role: "none")
+                    Label(text: peerTitle(peer), role: .textMedium).lineLimit(1).frame(maxWidth: 250)
+                }.padding(trailing: 10).frame(height: 30) }.clip().pixelCenter("round").id("peer")
+                TintedRichLabel(spans: infoSpans(infoText), font: 13).textAlign(.center)
+                    .onLink { emit("link", url) }.id("info")
+            }.pixelCenter("round").fillWidth()
+            SheetIconButton(image: "icon.glassClose").accessibility(l10n("VoiceOver.Common.Close"), role: "button").onTap { ui.done() }.id("dismiss")
+        }.padding(h: infoInset).fillWidth().id("collectible")
+    }
+    Spacer().frame(height: 14)
+} }

@@ -1,4 +1,0 @@
-// The background of Settings pages shown over another screen (PagesOverlay): the pages' own, over the whole window.
-// It takes the clicks, so nothing under it is pressed.
-
-Rect().fill(.groupedBackground).fillWidth().fillHeight().onTap { }

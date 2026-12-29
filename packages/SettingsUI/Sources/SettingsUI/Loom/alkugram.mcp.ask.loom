@@ -1,0 +1,32 @@
+title "Allow This Change?"
+meta presentation = "modal"
+meta closeButton = true
+meta returnKey = "none"
+meta analytics = "alkugram.mcp.ask"
+
+import ui
+
+state title = ""
+state text = ""
+state ok = ""
+state cancel = ""
+state destructive = false
+
+on open(id) { ui.done(["ok": id == "ok"]) }
+
+ScrollView {
+    VStack(spacing: 0, alignment: .leading) {
+        SectionGap()
+        Header(text: title)
+        Card(trailing: 0) {
+            Text(text).font(.body).color("text").lineLimit(0).id("mcp.text").padding(h: 14, v: 10).fillWidth()
+        }
+        SectionGap()
+        Card {
+            ActionRow(title: ok, id: "ok", color: destructive ? "red" : "accent")
+            RowSeparator()
+            ActionRow(title: cancel, id: "cancel")
+        }
+        SectionGap()
+    }
+}

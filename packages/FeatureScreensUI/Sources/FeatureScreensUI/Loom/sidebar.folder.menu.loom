@@ -1,0 +1,9 @@
+import actions from "./sidebar.folder.actions.loom"
+
+state items = []
+on menu(folder) {
+    items = (folder.compact == true && !folder.all ? actions.shortMenu(folder) : actions.folderMenu(folder, folder.muted))
+        + (folder.lock == nil ? [] : [["separator": true], ["title": folder.lock, "icon": "menu_lock", "id": folder.locked ? "unlock" : "lock"]])
+}
+
+VStack {}

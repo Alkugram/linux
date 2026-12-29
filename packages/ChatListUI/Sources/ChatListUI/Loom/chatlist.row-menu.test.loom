@@ -1,0 +1,39 @@
+test "Folder menu applies custom emoji at UTF-16 offsets and honors animation" {
+    expect(foldersItem([["title": "😀 x", "id": 24, "entities": [["type": "customEmoji", "offset": 3, "length": 1, "fileId": "123"]]]])[0].items[0].spans[1].emoji == "123")
+    expect(foldersItem([["title": "😀 x", "id": 24, "animated": false, "entities": [["type": "customEmoji", "offset": 3, "length": 1, "fileId": "123"]]]])[0].items[0].spans[1].emoji == "123:still")
+}
+
+test "topics and menus without a row key cannot start selection" {
+    expect(count(where(rowMenu(["kind": "chat", "peer": true, "folders": [], "cloudSounds": []]), "title", "Select chats")) == 0)
+    expect(count(where(rowMenu(["kind": "topic", "peer": true, "selectionKey": "row"]), "title", "Select chats")) == 0)
+    expect(count(where(rowMenu(["kind": "chat", "peer": false, "selectionKey": "row", "folders": []]), "title", "Select chats")) == 0)
+}
+
+test "a channel offers to clear its history only to who may delete its messages" {
+    expect(destructItems("broadcast", true)[0].id[0] == "clearHistory" && destructItems("broadcast", true)[1].id[0] == "delete")
+    expect(count(destructItems("broadcast", false)) == 1 && destructItems("broadcast", false)[0].id[0] == "delete")
+    expect(count(destructItems("publicGroup", true)) == 1)
+}
+
+test "Pinning a topic is offered with the right to manage topics, not the right to pin messages" {
+    expect(count(where(rowMenu(["kind": "topic", "pinMessages": true, "manageTopics": false]), "title", "Pin")) == 0)
+    expect(count(where(rowMenu(["kind": "topic", "pinMessages": false, "manageTopics": true]), "title", "Pin")) == 1)
+}
+
+test "a person in the direct messages of a channel is marked as read or unread and is not pinned" {
+    expect(rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": [], "unread": true])[0].title == "Mark As Read" && rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": [], "unread": true])[0].id[0] == "read")
+    expect(rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": []])[0].title == "Mark As Unread" && rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": []])[0].id[0] == "unread")
+    expect(count(where(rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": []]), "title", "Pin")) == 0)
+    expect(count(where(rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": [], "pinned": true]), "title", "Unpin")) == 1)
+    expect(count(where(rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": []]), "title", "Preview")) == 1)
+    expect(count(where(rowMenu(["peerId": true, "saved": true, "root": true, "direct": true, "folders": []]), "title", "Delete")) == 1)
+}
+
+test "topics, Saved Messages chats and ordinary chats are still pinned" {
+    expect(count(where(rowMenu(["peerId": true, "saved": true, "root": true, "direct": false, "folders": [], "unread": true]), "title", "Pin")) == 1)
+    expect(count(where(rowMenu(["peerId": true, "saved": true, "root": true, "direct": false, "folders": [], "unread": true]), "title", "Mark As Read")) == 0)
+    expect(count(where(rowMenu(["peer": true, "peerId": true, "root": true, "folders": [], "cloudSounds": []]), "title", "Pin")) == 1)
+    expect(count(where(rowMenu(["kind": "topic", "manageTopics": true]), "title", "Pin")) == 1)
+    expect(count(where(rowMenu(["kind": "savedPeer", "direct": true]), "title", "Pin")) == 0)
+    expect(count(where(rowMenu(["kind": "savedPeer", "direct": false]), "title", "Pin")) == 1)
+}

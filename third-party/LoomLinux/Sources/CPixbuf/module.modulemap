@@ -1,5 +1,0 @@
-module CPixbuf [system] {
-    header "shim.h"
-    link "gdk_pixbuf-2.0"
-    export *
-}

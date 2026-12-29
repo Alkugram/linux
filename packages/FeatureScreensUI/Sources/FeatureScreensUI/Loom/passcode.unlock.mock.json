@@ -1,0 +1,11 @@
+{
+  "state": {
+    "texts": {"title": "Open a locked chat", "fingerprint": "", "wrong": "Wrong passcode", "placeholder": "App passcode", "ok": "Unlock"},
+    "hasPasscode": true
+  },
+  "scenarios": {
+    "both": {"state": {"texts": {"title": "Open a locked chat", "fingerprint": "Touch the fingerprint reader", "wrong": "Wrong passcode", "placeholder": "App passcode", "ok": "Unlock"}}},
+    "fingerprint": {"state": {"texts": {"title": "Open a locked chat", "fingerprint": "Touch the fingerprint reader", "wrong": "", "placeholder": "", "ok": ""}, "hasPasscode": false}},
+    "wrong": {"state": {"wrong": true, "length": 4}}
+  }
+}

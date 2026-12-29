@@ -1,0 +1,23 @@
+{
+  "scenarios": {
+    "slow": {
+      "state": {"folders": [{"id": 2, "title": "Work"}, {"id": 3, "title": "News"}], "selected": []},
+      "libraries": {"newsSettings.setFolders": {"delayMs": 1000, "value": null}}
+    },
+    "refused": {
+      "state": {"folders": [{"id": 2, "title": "Work"}, {"id": 3, "title": "News"}], "selected": [3]},
+      "libraries": {"newsSettings.setFolders": {"error": "failed"}}
+    },
+    "folders": {
+      "state": {
+        "folders": [{"id": 2, "title": "Work"}, {"id": 3, "title": "News"}, {"id": 5, "title": "Friends"}],
+        "selected": [3, 5]
+      }
+    },
+    "all": {
+      "state": {
+        "folders": [{"id": 2, "title": "Work"}]
+      }
+    }
+  }
+}

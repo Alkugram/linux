@@ -1,0 +1,232 @@
+test "caption validation follows the current account limit" {
+    set(limits: ["current": ["storyCaptionLength": 3]], caption: "abc🙂")
+    expect(!captionFits(captionLimit()))
+    set(limits: ["current": ["storyCaptionLength": 5]])
+    expect(captionFits(captionLimit()))
+}
+
+test "A repost with a caption over the limit keeps the window and says how long a caption can be" {
+    scenario("choosing")
+    set(mode: "share", limits: ["current": ["storyCaptionLength": 5]], caption: "too long")
+    handle("send")
+    expectCall("ui.info", args: ["Story captions can be up to 5 characters."], count: 1)
+    expectCall("stories.post", count: 0)
+    expect(state("pending") == "" && state("caption") == "too long")
+    set(caption: "short")
+    handle("send")
+    expectCall("stories.post", count: 1)
+}
+
+test "A posting identity check blocks a second menu" {
+    scenario("pending")
+    handle("open", args: ["sender"])
+    expectCall("ui.menu", count: 0)
+}
+
+test "Loading the block list waits in the gray list footer and blocks other edits" {
+    scenario("loadingBlocked")
+    expect(element("grayList").exists)
+    handle("link", args: ["select_people"])
+    expectCall("stories.blockedAudience", count: 0)
+    handle("editAudience", args: ["friends"])
+    expectCall("ui.publish", count: 0)
+}
+
+test "A block list that did not load gives the footer back with the error" {
+    scenario("blockedFailed")
+    expectCall("stories.blockedAudience", count: 1)
+    expect(state("pending") == "")
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
+    expectCall("ui.publish", count: 0)
+}
+
+test "Saving close friends waits in their row and keeps the audience" {
+    scenario("savingFriends")
+    handle("selectAudience", args: ["everyone"])
+    expect(state("privacy").selected == "friends")
+    handle("send")
+    expectCall("stories.post", count: 0)
+}
+
+test "the sender menu lists the current identity first with its ring, cut titles and member counts" {
+    set(mode: "create", ready: true, privacy: ["selected": "everyone", "sendAs": "chan", "screenshots": true, "pin": true], account: ["self": "me", "senders": [
+        ["id": "me", "title": "Personal account", "avatar": "me", "kind": "user"],
+        ["id": "chan", "title": "A channel with a very long title", "avatar": "chan", "kind": "channel", "subscribers": 12345],
+        ["id": "grp", "title": "Group", "avatar": "grp", "kind": "group"]]])
+    expect(count(senderMenu()) == 4 && senderMenu()[0].enabled == false)
+    expect(senderMenu()[1].id == "chan" && senderMenu()[1].ring && senderMenu()[1].title == "A channel with a ...")
+    expect(senderMenu()[2].id == "me" && !senderMenu()[2].ring && senderMenu()[3].id == "grp")
+    expect(senderMenu()[3].status == "group" && senderMenu()[2].status == "personal account" && senderMenu()[1].status == "12,345 subscribers")
+}
+
+test "a channel that can't post a story isn't chosen and the reason is told" {
+    set(mode: "create", ready: true, pending: "sender", privacy: ["selected": "everyone", "sendAs": "me", "screenshots": true, "pin": true], account: ["self": "me", "senders": [["id": "me"], ["id": "chan"]]])
+    handle("senderChecked", args: ["chan", "weekly"])
+    expect(senderId() == "me" && state("pending") == "")
+    expectCall("ui.info", args: ["You’ve reached your weekly story limit."], count: 1)
+    set(pending: "sender")
+    handle("senderChecked", args: ["chan", "monthly"])
+    expectCall("ui.info", args: ["You’ve reached your monthly story limit."], count: 1)
+    set(pending: "sender")
+    handle("senderChecked", args: ["chan", "active"])
+    expectCall("ui.info", args: ["You’ve reached your active story limit."], count: 1)
+    set(pending: "sender")
+    handle("senderChecked", args: ["chan", "unavailable"])
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
+    set(pending: "sender")
+    handle("senderChecked", args: ["chan", "premium"])
+    expectCall("navigate.premium", count: 1)
+    expectCall("ui.info", count: 4)
+    expect(senderId() == "me")
+    handle("senderChecked", args: ["chan", "weekly"])
+    expectCall("ui.info", count: 4)
+    set(pending: "sender")
+    handle("senderChecked", args: ["chan", "available"])
+    expect(senderId() == "chan" && state("pending") == "")
+    expectCall("ui.info", count: 4)
+}
+
+test "the sender row describes the channel or account that posts the story" {
+    set(mode: "create", ready: true, expanded: true, privacy: ["selected": "everyone", "sendAs": "chan", "screenshots": true, "pin": true], account: ["self": "me", "senders": [
+        ["id": "me", "title": "Me", "avatar": "me", "kind": "user"],
+        ["id": "chan", "title": "News", "avatar": "chan", "kind": "channel", "subscribers": 3]]])
+    expect(contains(element("sender").text, "3 subscribers") && !contains(element("sender").text, "personal account"))
+    handle("setSender", args: ["me"])
+    expect(contains(element("sender").text, "personal account"))
+}
+
+test "A profile story targets its channel without replacing the default posting identity" {
+    set(mode: "create", initialSender: "chan", saved: ["preferences": ["sendAs": "me"]], account: ["self": "me", "captionLimit": 200, "senders": [["id": "me"], ["id": "chan"]]], ready: false)
+    handle("initialize")
+    expect(senderId() == "chan")
+    expectCall("stories.savePostPreferences", count: 0)
+    set(account: ["self": "me", "captionLimit": 200, "senders": [["id": "me"]]])
+    handle("send")
+    expectCall("stories.post", count: 0)
+}
+
+test "Choosing people for an audience chooses that audience for this story and the next one" {
+    scenario("choosing")
+    handle("editAudience", args: ["contacts"])
+    handle("peoplePicked", args: [["alice"]])
+    expect(state("privacy").selected == "contacts" && state("audiences").contacts == ["alice"])
+    handle("editAudience", args: ["everyone"])
+    handle("peoplePicked", args: [[]])
+    expect(state("privacy").selected == "everyone" && state("audiences").everyone == [])
+    handle("editAudience", args: ["selected"])
+    handle("peoplePicked", args: [["alice", "bob"]])
+    expectCall("stories.savePostPreferences", count: 3)
+    handle("send")
+    expectCall("stories.post", args: [["sendAs": "", "selected": "selected", "audiences": ["everyone": [], "contacts": ["alice"], "friends": [], "selected": ["alice", "bob"]], "screenshots": true, "pin": true], "", [], 24, []], count: 1)
+}
+
+test "Closing the list of people and the people who never see stories leave the audience alone" {
+    scenario("choosing")
+    handle("editAudience", args: ["selected"])
+    handle("peoplePicked", args: [nil])
+    expect(state("pending") == "" && state("privacy").selected == "everyone")
+    handle("pick", args: ["blocked", []])
+    handle("peoplePicked", args: [["bob"]])
+    expectCall("stories.saveAudience", args: ["blocked", ["bob"]], count: 1)
+    expect(state("pending") == "" && state("privacy").selected == "everyone" && state("audiences").selected == [])
+}
+
+test "Close friends are the audience once they are saved" {
+    scenario("choosing")
+    handle("editAudience", args: ["friends"])
+    handle("peoplePicked", args: [["alice"]])
+    expect(state("pending") == "" && state("privacy").selected == "friends")
+    expectCall("stories.savePostPreferences", count: 1)
+}
+
+test "Close friends that were not saved leave the audience alone" {
+    scenario("refusedFriends")
+    expectCall("ui.info", args: ["An error occurred, please try again later."], count: 1)
+    expectCall("stories.savePostPreferences", count: 0)
+    expect(state("pending") == "" && state("privacy").selected == "everyone")
+}
+
+test "A story for an empty list of people asks for them, a posted one can be left to nobody" {
+    scenario("choosing")
+    set(mode: "share")
+    handle("editAudience", args: ["selected"])
+    handle("peoplePicked", args: [[]])
+    expect(state("privacy").selected == "selected")
+    handle("send")
+    expect(state("pending") == "selected")
+    handle("peoplePicked", args: [nil])
+    handle("selectAudience", args: ["friends"])
+    handle("send")
+    expect(state("pending") == "friends")
+    handle("peoplePicked", args: [nil])
+    expectCall("stories.post", count: 0)
+    set(mode: "settings")
+    handle("send")
+    expectCall("stories.post", count: 1)
+}
+
+test "Sharing a story reports an upload, not a confirmed post" {
+    set(mode: "share", pending: "submit")
+    handle("submitted", args: ["ok"])
+    expectCall("ui.toast", args: ["Uploading story…"], count: 1)
+    expectCall("ui.done", args: [false], count: 1)
+}
+
+test "Uploading media as a story reports an upload" {
+    set(mode: "upload", pending: "submit")
+    handle("submitted", args: ["ok"])
+    expectCall("ui.toast", args: ["Uploading story…"], count: 1)
+}
+
+test "Saving the audience of a posted story confirms the change" {
+    set(mode: "settings", pending: "submit")
+    handle("submitted", args: ["ok"])
+    expectCall("ui.toast", args: ["Saved!"], count: 1)
+}
+
+test "An audience that was not touched here closes the window without a word" {
+    scenario("choosing")
+    set(mode: "settings")
+    handle("send")
+    handle("submitted", args: ["same"])
+    expectCall("ui.done", args: [false], count: 1)
+    expectCall("ui.toast", count: 0)
+    expectCall("ui.info", count: 0)
+}
+
+test "An audience changed on another device is shown instead of the own one, and the window stays" {
+    scenario("choosing")
+    set(mode: "settings")
+    handle("editAudience", args: ["everyone"])
+    handle("peoplePicked", args: [["alice"]])
+    handle("send")
+    handle("submitted", args: ["changed", ["base": "contacts", "peers": ["bob"]]])
+    expect(state("privacy").selected == "contacts" && state("audiences").contacts == ["bob"] && state("pending") == "")
+    expect(state("button").enabled)
+    expectCall("ui.info", args: ["The audience of this story was changed on another device, so your changes were not saved. Review it and try again."], count: 1)
+    expectCall("ui.done", count: 0)
+}
+
+test "The picker applies only its changes to the latest Close Friends" {
+    scenario("audience")
+    handle("editAudience", args: ["friends"])
+    handle("peoplePicked", args: [["alice", "bob"]])
+    expectCall("stories.saveAudience", args: ["friends", ["chris", "bob"]], count: 1)
+}
+
+test "Unchanged selections need no replacement after a remote change" {
+    scenario("audience")
+    handle("editAudience", args: ["friends"])
+    set(account: ["friends": [["id": "chris"]], "hidden": [:]])
+    handle("peoplePicked", args: [["alice"]])
+    expectCall("stories.friendsAudience", count: 1)
+    expectCall("stories.saveAudience", count: 0)
+}
+
+test "A removal uses the membership shown when the picker opened" {
+    scenario("audience")
+    set(account: ["friends": [["id": "chris"]], "hidden": [:]])
+    handle("editAudience", args: ["friends"])
+    handle("peoplePicked", args: [["bob"]])
+    expectCall("stories.saveAudience", args: ["friends", ["bob"]], count: 1)
+}

@@ -1,0 +1,83 @@
+meta host = "FeatureScreensUI.AlkuGramUnlockHost"
+meta presentation = "modal"
+meta returnKey = "primary"
+meta analytics = "passcode.lock"
+meta width = 320
+meta height = 300
+meta header = false
+meta sensitive = true
+
+import passcodeSettings
+import ui
+
+state texts = ["title": "", "fingerprint": "", "wrong": "", "placeholder": "", "ok": ""]
+state hasPasscode = true
+state length = 0
+state checking = false
+state wrong = false
+state finished = false
+
+on appear() { if hasPasscode { ui.focus("current") } }
+
+on input(id, count) {
+    if id == "current" {
+        length = count
+        wrong = false
+    }
+}
+
+on submit(id) { emit("primary") }
+
+on primary() {
+    if hasPasscode && !checking && !finished {
+        if length == 0 {
+            ui.shake("current")
+        } else {
+            checking = true
+            passcodeSettings.verifyCurrent("verified")
+        }
+    }
+}
+
+on verified(valid) {
+    checking = false
+    if valid {
+        emit("unlocked")
+    } else {
+        wrong = true
+        ui.focus("current")
+        ui.shake("current")
+    }
+}
+
+on unlocked() {
+    if !finished {
+        finished = true
+        ui.done(true)
+    }
+}
+
+on cancel() {
+    if !finished {
+        finished = true
+        ui.done(false)
+    }
+}
+
+on button(id) { if id == "primary" { emit("primary") } else { emit("cancel") } }
+
+InfoColumn(blocks: [
+    ["kind": "message", "id": "title", "text": texts.title, "align": ""],
+    ["kind": "message", "id": "fingerprint", "hidden": texts.fingerprint == "", "gap": 10, "text": texts.fingerprint, "color": "secondary", "align": ""],
+    ["kind": "passcode", "hidden": !hasPasscode, "gap": 20],
+    ["kind": "message", "id": "wrong", "hidden": !wrong, "gap": 8, "text": texts.wrong, "color": "redUI", "align": ""],
+    ["kind": "buttons", "gap": 20, "buttons": filter([
+        ["id": "cancel", "title": l10n("Modal.Cancel"), "color": "darkGrayText"],
+        hasPasscode ? ["id": "primary", "title": texts.ok, "tint": "accent", "loading": checking] : nil], b => b != nil)]
+]) {
+    slot custom(b) {
+        Card {
+            SecretInputRow(secret: "passcode.current", id: "current", length: length, placeholder: texts.placeholder, limit: 255, counter: true)
+        }
+    }
+}

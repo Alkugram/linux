@@ -1,0 +1,73 @@
+title "Plugins"
+meta analytics = "settings.alkugram.plugins"
+meta host = "SettingsUI.AlkuGramPages"
+
+import alkugram
+import app
+import ui
+
+state locale = nil from app.locale()
+state plugins = nil from alkugram.plugins()
+
+func text(en, ru) = startsWith(locale.baseLanguage ?? locale.language ?? "en", "ru") ? ru : en
+func items() = plugins.items ?? []
+func names(list) = map(list, item => ["id": item.id, "title": item.name])
+func configurable() = filter(items(), item => item.settings)
+func info(item) = item.error != "" ? "⚠️ " + item.error : join(filter([item.about, item.author], part => part != ""), " · ")
+
+on toggle(id) { alkugram.setPlugin(id, find(items(), item => item.id == id).on != true) }
+on open(id) { if id == "file" { alkugram.choosePlugin() } }
+on select(id) {
+    if id == "examples" { ui.menu("example", plugins.examples) }
+    if id == "settings" { ui.menu("settings", names(configurable())) }
+    if id == "access" { ui.menu("access", names(items())) }
+    if id == "remove" { ui.menu("remove", names(items())) }
+}
+on example(index) { alkugram.examplePlugin(index) }
+on settings(id) { ui.open("alkugram.plugin.settings", ["id": id, "name": find(items(), item => item.id == id).name], "modal") }
+on access(id) {
+    let item = find(items(), item => item.id == id)
+    await ui.ask(["title": item.name, "text": item.access, "single": true])
+}
+on remove(id) {
+    let item = find(items(), item => item.id == id)
+    if await ui.confirm(text("Remove Plugin", "Удалить плагин"), text("The plugin “" + item.name + "” and its settings will be removed.", "Плагин «" + item.name + "» и его настройки будут удалены."), text("Remove", "Удалить"), true) {
+        alkugram.removePlugin(id)
+    }
+}
+
+SettingsPage(ready: locale != nil && plugins != nil, sections: [
+    ["id": "installed", "header": text("Installed", "Установленные"), "hidden": count(items()) == 0],
+    ["id": "actions", "footer": text("Plugins .js and .plugin (Python), as on iPhone. Each runs in a closed process of its own: no files, programs or passwords, and it does only what was shown when it was installed. A file from a chat is installed from the message’s menu.", "Плагины .js и .plugin (Python), как на iPhone. Каждый работает в отдельном закрытом процессе: без файлов, программ и паролей, и делает только то, что показано при установке. Файл из чата ставится через меню сообщения.")]
+]) {
+    slot section(s) {
+        if s.id == "installed" {
+            Card {
+                for item, i in slice(items(), 0, 100) key item.id {
+                    if i > 0 { RowSeparator() }
+                    Row(id: item.id, height: 52) {
+                        RowTitleDesc(title: item.name + " " + item.version, desc: info(item), descColor: "secondary").padding(trailing: 18)
+                        Spacer()
+                        RowSwitch(on: item.on)
+                    }.onTap { emit("toggle", item.id) }
+                }
+            }
+        } else {
+            Card {
+                LinkRow(title: text("Install from File…", "Установить из файла…"), id: "file")
+                RowSeparator()
+                SelectorRow(title: text("Examples", "Примеры"), value: "", id: "examples")
+                if count(configurable()) > 0 {
+                    RowSeparator()
+                    SelectorRow(title: text("Plugin Settings", "Настройки плагина"), value: "", id: "settings")
+                }
+                if count(items()) > 0 {
+                    RowSeparator()
+                    SelectorRow(title: text("What a Plugin May Do", "Что разрешено плагину"), value: "", id: "access")
+                    RowSeparator()
+                    SelectorRow(title: text("Remove Plugin", "Удалить плагин"), value: "", id: "remove")
+                }
+            }
+        }
+    }
+}

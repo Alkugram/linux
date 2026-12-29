@@ -1,0 +1,22 @@
+let cardDesigns = [
+    "midnight": ["base": "#1B2450", "pattern": 1, "from": [0.0431372549, 0.062745098, 0.1490196078], "middle": [0.1058823529, 0.1411764706, 0.3137254902], "to": [0.0235294118, 0.0274509804, 0.0588235294], "accent": [0.9137254902, 0.768627451, 0.4156862745]],
+    "aurora": ["base": "#5B3CC4", "pattern": 2, "from": [0.0588235294, 0.6078431373, 0.5568627451], "middle": [0.3568627451, 0.2352941176, 0.768627451], "to": [0.8509803922, 0.3098039216, 0.6078431373], "accent": [1, 1, 1]],
+    "graphite": ["base": "#1D1F23", "pattern": 3, "from": [0.2274509804, 0.2392156863, 0.2588235294], "middle": [0.1137254902, 0.1215686275, 0.137254902], "to": [0.1725490196, 0.1843137255, 0.2039215686], "accent": [0.7529411765, 0.768627451, 0.8]],
+    "sunset": ["base": "#E0315F", "pattern": 2, "from": [1, 0.4784313725, 0.0941176471], "middle": [0.8784313725, 0.1921568627, 0.3725490196], "to": [0.4823529412, 0.1843137255, 0.968627451], "accent": [1, 1, 1]],
+    "kurumi": ["base": "#FF6FAE", "pattern": 2, "from": [1, 0.7019607843, 0.8509803922], "middle": [1, 0.4352941176, 0.6823529412], "to": [0.8392156863, 0.2392156863, 0.5254901961], "accent": [1, 1, 1], "picture": "WalletCardKurumi"]
+]
+
+func cardDesign(id) = cardDesigns[id ?? ""]
+
+component WalletCardDesign(design, width) {
+    let unit = width / 370
+    let side = 337.92 * unit
+    ZStack(alignment: .topLeading) {
+        ColorFill(color: design.base) {}.fillWidth().fillHeight()
+        MetalView("walletCardDesign", design.from + [design.pattern], design.middle + [0], design.to + [0], design.accent + [0], still: true).fillWidth().fillHeight()
+        if design.picture != nil {
+            Picture(name: design.picture).contentMode("stretch").frame(width: side, height: side * 493 / 512).pixelSnap(false)
+                .offset(x: 38.02 * unit, y: 6.68 * unit).id("designPicture")
+        }
+    }.fillWidth().fillHeight().id("design")
+}

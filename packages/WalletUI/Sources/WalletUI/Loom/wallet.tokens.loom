@@ -1,0 +1,100 @@
+import "./wallet.fiat-format.loom"
+import "./wallet.date-format.loom"
+import "./wallet.address.loom"
+
+func inRussian(locale) = startsWith(locale.baseLanguage ?? locale.language ?? "en", "ru")
+func ownText(locale, en, ru) = inRussian(locale) ? ru : en
+
+func shortWalletAddress(address) = count(address) > 12 ? substring(address, 0, 6) + "…" + substring(address, count(address) - 6) : address
+
+func tokenUnits(units, decimals, locale) = formatUnits(units, decimals, decimals, 0, locale.decimalSeparator ?? ".", locale.groupingSeparator ?? ",")
+
+func tokenBalance(units, decimals, locale) {
+    let magnitude = count(units) - 1 - decimals
+    let digits = magnitude >= 0 ? max(0, 4 - magnitude) : min(max(9, 0 - magnitude), 4 - magnitude)
+    return formatUnits(units, decimals, min(decimals, digits), 0, locale.decimalSeparator ?? ".", locale.groupingSeparator ?? ",")
+}
+
+func tokenRow(token, locale) = [
+    "id": token.address,
+    "image": token.image,
+    "letter": upper(substring(token.symbol, 0, 1)),
+    "title": token.name == "" ? token.symbol : token.name,
+    "subtitle": (tokenBalance(token.units, token.decimals, locale) ?? "") + " " + token.symbol,
+    "value": token.usd == nil ? "" : walletFiatText(token.usd, "$", locale.decimalSeparator ?? ".", locale.groupingSeparator ?? ",", 2),
+    "note": "",
+    "link": "https://gram.org/address/" + percentEncode(token.address)
+]
+
+func nftRow(transfer, index, locale) = [
+    "id": transfer.hash + "_" + str(index),
+    "image": "walletHome:avatar:" + (transfer.incoming ? "incoming" : "outgoing"),
+    "letter": "",
+    "title": transfer.name,
+    "subtitle": ownText(locale, transfer.incoming ? "from " : "to ", transfer.incoming ? "от " : "кому: ") + (transfer.peerName ?? shortWalletAddress(transfer.peer)),
+    "value": transactionDate(transfer.timestamp),
+    "note": transfer.collection,
+    "link": "https://gram.org/tx/" + percentEncode(transfer.hash)
+]
+
+func answersFor(answer, address) = answer != nil && address != nil && answer.address == address ? answer : nil
+
+component WalletTokenRow(row, last) {
+    WalletTxRowFrame(alignment: .bottom, topRadius: 0, bottomRadius: 0, divided: !last) {
+        HStack(spacing: 10) {
+            ZStack {
+                if row.letter == "" {
+                    TransactionAvatar(image: row.image)
+                } else {
+                    WalletTokenAvatar(letter: row.letter, image: row.image)
+                }
+            }.frame(width: 40, height: 40).scale(walletRowAvatar / 40).frame(width: walletRowAvatar, height: walletRowAvatar)
+            VStack(spacing: walletRowGap, alignment: .leading) {
+                WalletHomeRowText(text: row.title, kind: "title")
+                WalletHomeRowText(text: row.subtitle, kind: "date")
+            }.fillWidth()
+            VStack(spacing: walletRowGap, alignment: .trailing) {
+                WalletHomeRowText(text: row.value, kind: row.letter == "" ? "date" : "title")
+                if row.note != "" { WalletHomeRowText(text: row.note, kind: "date") }
+            }.frame(maxWidth: 150, alignment: .trailing)
+        }.padding(h: walletRowInset, v: 7).frame(minHeight: 58).fillWidth()
+    }.fillWidth().id("token_" + row.id).accessibility(row.title, role: "button", value: join(filter([row.subtitle, row.value, row.note], part => part != ""), ", "))
+}
+
+func movesValue(asset) = asset.kind == "jetton" || asset.kind == "burn" || asset.kind == "nft"
+func takesAssets(assets) = any(assets ?? [], asset => movesValue(asset))
+func asksJettonNames(assets) = any(assets ?? [], asset => asset.kind == "jetton" || asset.kind == "burn")
+func namedItems(assets) = slice(map(filter(assets ?? [], asset => asset.kind == "nft"), asset => asset.key), 0, 24)
+
+func jettonLine(asset, names, locale) {
+    let jetton = (names.jettons ?? [:])[asset.key]
+    let amount = jetton == nil ? nil : tokenUnits(asset.amount ?? "", jetton.decimals, locale)
+    return "💸 −" + (amount == nil
+        ? (asset.amount ?? "?") + ownText(locale, " units of jetton ", " ед. жетона ") + shortWalletAddress(asset.address)
+        : amount + " " + jetton.symbol + (jetton.verified ? "" : ownText(locale, " (unverified)", " (не проверен)")))
+}
+
+func assetLine(asset, names, locale) {
+    let name = (names.nfts ?? [:])[asset.key]
+    return asset.kind == "jetton" ? jettonLine(asset, names, locale)
+        : asset.kind == "burn" ? ownText(locale, "🔥 Burn ", "🔥 Сжечь ") + jettonLine(asset, names, locale)
+        : asset.kind == "nft" ? "🖼 NFT " + (name == nil ? shortWalletAddress(asset.address) : "«" + name + "»")
+        : asset.kind == "deploy" ? ownText(locale, "Contract deployment", "Развёртывание контракта")
+        : ownText(locale, "Unknown operation", "Неизвестная операция") + (asset.opcode == nil ? "" : " (op 0x" + padStart(lower(hex(asset.opcode)), 8, "0") + ")")
+}
+
+component RequestedAssets(assets, names, locale) {
+    let dangerous = takesAssets(assets)
+    WalletRequestAssets(dangerous: dangerous) {
+        TintedLabel(text: dangerous ? ownText(locale, "⚠️ Besides GRAM, this sends", "⚠️ Помимо GRAM будет отправлено") : ownText(locale, "Contract call", "Вызов контракта"), font: 15, ink: dangerous ? "red" : "text", weight: "semibold").fillWidth().id("assetsTitle")
+        for asset, i in assets key i {
+            TintedLabel(text: assetLine(asset, names, locale), font: 15, ink: movesValue(asset) ? "text" : "secondary", weight: movesValue(asset) ? "semibold" : "regular").fillWidth().id("asset_" + str(i))
+            if asset.recipient != nil {
+                TintedLabel(text: ownText(locale, "to:", "кому:") + "\n" + join(walletAddressPairLines(asset.recipient), "\n"), font: 12, ink: "secondary", weight: "regular").fillWidth().id("recipient_" + str(i))
+            }
+        }
+        if dangerous {
+            Label(text: ownText(locale, "Confirm only if you mean to send all of it.", "Подтверждайте, только если вы сами хотите это отправить."), role: .note, tone: .secondary).fillWidth().id("assetsNote")
+        }
+    }
+}

@@ -1,0 +1,98 @@
+title "CommunityAdmin.AddAdmin"
+meta presentation = "modal"
+meta button = "CommunityAdmin.AddAdmin"
+meta buttonState = "button"
+meta closeButton = true
+meta width = 350
+meta height = 360
+meta ready = "editor"
+meta analytics = "community.admins.rights"
+meta host = "FeatureScreensUI.CommunityHost"
+
+import peers
+import ui
+import removals from "telegram:removals"
+import "./channel.admin.errors.loom"
+
+state communityId = ""
+state editor = nil
+state button = [:]
+state admins = [] from peers.get(editor == nil ? [] : [editor.id])
+state edits = nil
+state phase = "idle"
+state unsaved = false from ui.unsaved(hasDraft())
+
+func rights() = edits ?? editor.rights
+func hasDraft() = phase != "closed" && rights() != editor.rights
+func canEdit() = editor != nil && editor.role != "creator" && phase == "idle"
+func canDismiss() = canEdit() && editor.role == "admin"
+
+on toggle(id) {
+    if canEdit() && contains(["changeInfo", "manageLinkedPeers", "banUsers"], id) {
+        edits = rights()
+        edits[id] = !edits[id]
+    }
+}
+
+on open(id) {
+    if id == "dismiss" && canDismiss() {
+        let answer = await ui.ask(removals.admin())
+        if answer.ok && canDismiss() { save(nil) }
+    }
+}
+
+on primary() {
+    if editor != nil && phase == "idle" {
+        if editor.role == "creator" || editor.role == "admin" && !hasDraft() {
+            phase = "closed"
+            ui.done()
+        } else {
+            save(editor.role == "admin" ? changes() : rights())
+        }
+    }
+}
+
+func changed(id) = rights()[id] != editor.rights[id] ? rights()[id] : nil
+func changes() = ["changeInfo": changed("changeInfo"), "manageLinkedPeers": changed("manageLinkedPeers"), "banUsers": changed("banUsers"), "addAdmins": changed("addAdmins")]
+func save(value) {
+    phase = "updating"
+    try {
+        await peers.setCommunityAdmin(communityId, editor.id, value, editor.role == "admin")
+        received(nil)
+    } catch error { received(adminRightsError(error, true)) }
+}
+
+func received(error) {
+    if phase == "updating" {
+        if error == nil {
+            phase = "closed"
+            ui.done()
+        } else {
+            phase = "idle"
+            ui.info(error)
+        }
+    }
+}
+
+on close() {
+    if phase != "closed" {
+        phase = "closed"
+        ui.done()
+    }
+}
+
+FormPage(sections: [
+    ["id": "admin"],
+    ["header": l10n("CommunityAdmin.PermissionsHeader"), "hidden": editor == nil, "rows": [
+        ["kind": "switch", "id": "changeInfo", "title": l10n("CommunityAdmin.EditName"), "on": rights().changeInfo, "enabled": canEdit()],
+        ["kind": "switch", "id": "manageLinkedPeers", "title": l10n("CommunityAdmin.EditGroupList"), "on": rights().manageLinkedPeers, "enabled": canEdit()],
+        ["kind": "switch", "id": "banUsers", "title": l10n("CommunityAdmin.BanMembers"), "on": rights().banUsers, "enabled": canEdit()]]],
+    ["hidden": editor?.role != "admin", "rows": [
+        ["kind": "action", "id": "dismiss", "title": l10n("CommunityAdmin.Dismiss"), "color": "red", "enabled": canDismiss()]]]
+]) {
+    slot section(s) {
+        if editor != nil && count(admins) > 0 {
+            Card { PeerRow(id: "admin", avatar: first(admins).avatar, title: first(admins).title, height: 50, photo: 40) }
+        }
+    }
+}
